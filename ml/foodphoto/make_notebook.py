@@ -117,7 +117,16 @@ Each model is downloaded once (up to ~4 GB for the H/14 ones)."""),
 !python -m ml.foodphoto.clip_embed --model metaclip2_h14 --workers 2 --batch-size 128 --splits val test"""),
     ("code", """# 13. MobileCLIP2-S2 (Apple), a small image encoder (~3 min).
 !python -m ml.foodphoto.clip_embed --model mobileclip2_s2 --workers 2 --splits val test"""),
-    ("code", """# 14. What is on Drive (text.npz, val.npz, test.npz per model; train.npz for the OpenAI ones).
+    ("markdown", """## Training photos for the two small models
+
+Recognition by a few photos per dish (`clip_knn.py`) needs the vectors of the training photos too.
+Only for the two models that would fit the app: after the setup cells (1–5) this part can be run
+alone."""),
+    ("code", """# 14. Training photos (~71 000) for SigLIP 2 B/16 (~12 min) and MobileCLIP2-S2 (~10 min).
+!python -m ml.foodphoto.clip_embed --model siglip2_b16 --workers 2 --splits train
+!python -m ml.foodphoto.clip_embed --model mobileclip2_s2 --workers 2 --splits train"""),
+    ("code", """# 15. What is on Drive (text.npz, val.npz, test.npz per model; train.npz for the OpenAI ones,
+# SigLIP 2 B/16 and MobileCLIP2-S2).
 import glob
 for path in sorted(glob.glob(f'{DRIVE}/runs/*/*.npz')):
     if 'predictions' not in path:

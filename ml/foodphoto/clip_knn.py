@@ -10,7 +10,8 @@ a new dish could be added to the app with a handful of photos and no retraining.
 * photos plus name: the prototype similarity plus the similarity to the dish name prompt of
   clip_embed (zero-shot), which helps most when photos are few.
 
-Uses the train / val / test vectors of clip_embed.py (only the OpenAI models have train.npz).
+Uses the train / val / test vectors of clip_embed.py (the OpenAI models, SigLIP 2 B/16 and
+MobileCLIP2-S2 have train.npz).
 
     python -m ml.foodphoto.clip_knn   → results/clip_knn.json, figures/15_clip_few_photos.png
 """
@@ -27,7 +28,8 @@ from .clip_analyze import CLIP_LABELS, load_clip
 
 plt = P.plt
 
-MODELS = ["clip_b32", "clip_b16", "clip_l14"]
+# models with vectors of the training photos (clip_embed --splits train); others are skipped
+MODELS = ["clip_b32", "clip_b16", "clip_l14", "mobileclip2_s2", "siglip2_b16"]
 K_CHOICES = (1, 3, 5, 10, 20, 50)
 SHOTS = (1, 2, 5, 10, 20)
 DRAWS = 5
@@ -140,7 +142,7 @@ def fig_few(results: dict, cnn: dict, probe: dict) -> None:
 def run() -> dict:
     P.apply_style()
     config.ensure_dirs()
-    results = {name: evaluate(name) for name in MODELS}
+    results = {name: evaluate(name) for name in MODELS if (config.RUNS_DIR / name / "train.npz").exists()}
     write("clip_knn.json", results)
     main = load(MAIN)["test"]
     cnn = {s: float((main["pred"][main["source"] == s] == main["y"][main["source"] == s]).mean()) for s in SUBSETS}
