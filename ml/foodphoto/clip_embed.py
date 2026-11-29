@@ -72,11 +72,54 @@ def load_model(name: str, device: torch.device):
     return model.eval(), preprocess, open_clip.get_tokenizer(arch)
 
 
+def load_tower(name: str, part: str, dtype: torch.dtype = torch.float32,
+               embeddings_dtype: torch.dtype | None = None):
+    """Only the text model (part="text") or only the image encoder (part="visual") on the CPU.
+
+    The large models do not fit in a laptop's memory whole (MetaCLIP 2 H/14 has 1.9 billion
+    parameters), so the model is built without memory ("meta" device) and only the tensors of one
+    part are read from the checkpoint, straight into the model. Returns the model with .visual removed, or the image encoder.
+    With embeddings_dtype, the word-embedding table (most of a multilingual text model, but only
+    a lookup) is stored in that type and everything that computes stays in `dtype`.
+    """
+    import open_clip
+    from open_clip.pretrained import download_pretrained, get_pretrained_cfg
+
+    arch, weights = MODELS[name]
+    model = open_clip.create_model(arch, pretrained=None, load_weights=False, device="meta")
+    path = download_pretrained(get_pretrained_cfg(arch, weights))
+    if part == "visual":
+        module, keep = model.visual, lambda k: k.startswith("visual.")
+    else:
+        mask = getattr(model, "attn_mask", None)  # a non-persistent buffer, not in the checkpoint
+        model.visual = None
+        module, keep = model, lambda k: not k.startswith("visual.")
+    def type_of(key: str) -> torch.dtype:
+        return embeddings_dtype if embeddings_dtype and "token_embedding" in key else dtype
+
+    if str(path).endswith(".safetensors"):
+        from safetensors import safe_open
+
+        with safe_open(path, framework="pt") as f:
+            state = {k: f.get_tensor(k).to(type_of(k)) for k in f.keys() if keep(k)}
+    else:
+        full = torch.load(path, map_location="cpu", mmap=True, weights_only=True)
+        state = {k: v.to(type_of(k)) for k, v in full.get("state_dict", full).items() if keep(k)}
+        del full
+    if part == "visual":
+        state = {k.removeprefix("visual."): v for k, v in state.items()}
+    module.load_state_dict(state, strict=True, assign=True)  # the read tensors become the weights: one copy
+    if part != "visual" and mask is not None:
+        n = mask.shape[0]
+        module.attn_mask = torch.full((n, n), float("-inf")).triu_(1)
+    return module.eval()
+
+
 @torch.no_grad()
 def encode_text(model, tokenizer, texts: list[str], device: torch.device) -> np.ndarray:
     out = []
-    for i in range(0, len(texts), 256):
-        tokens = tokenizer(texts[i:i + 256]).to(device)
+    for i in range(0, len(texts), 64):
+        tokens = tokenizer(texts[i:i + 64]).to(device)
         vec = model.encode_text(tokens).float()
         out.append(torch.nn.functional.normalize(vec, dim=-1).cpu().numpy())
     return np.concatenate(out)

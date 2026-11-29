@@ -34,7 +34,12 @@ from .train import BALANCE_POWER
 plt = P.plt
 
 CLIP_MODELS = ["clip_b32", "clip_b16", "clip_l14"]
-CLIP_LABELS = {"clip_b32": "CLIP ViT-B/32", "clip_b16": "CLIP ViT-B/16", "clip_l14": "CLIP ViT-L/14"}
+CLIP_LABELS = {"clip_b32": "CLIP ViT-B/32", "clip_b16": "CLIP ViT-B/16", "clip_l14": "CLIP ViT-L/14",
+               "mobileclip2_s2": "MobileCLIP2-S2", "siglip2_b16": "SigLIP 2 B/16",
+               "siglip2_so400m": "SigLIP 2 So400m/14", "dfn5b_h14": "DFN-5B H/14",
+               "metaclip2_h14": "MetaCLIP 2 H/14"}
+# every image-text model of clip_embed; the newer ones have vectors of val / test photos only
+ALL_MODELS = list(CLIP_LABELS)
 BEST_CLIP = "clip_l14"
 LOGIT_SCALE = 100.0           # CLIP's learned temperature for image–text similarities
 CONFIDENT = 0.5               # the app's "most likely" threshold (meta.json of export.py)
@@ -49,6 +54,8 @@ def load_clip(name: str) -> dict:
     out = {"text": text["embeddings"].astype(np.float32), "classes": [str(c) for c in text["classes"]],
            "prompts": [str(p) for p in text["prompts"]]}
     for split in ("train", "val", "test"):
+        if not (folder / f"{split}.npz").exists():
+            continue
         d = np.load(folder / f"{split}.npz")
         out[split] = {"x": d["embeddings"].astype(np.float32), "y": d["targets"].astype(int),
                       "source": d["sources"], "path": d["paths"]}

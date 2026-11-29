@@ -31,13 +31,14 @@ import torch
 from .. import plotting as P
 from . import config
 from .analyze import DISHES_UK, MAIN, SUBSETS, accuracy, load, mcnemar, num, write
-from .clip_analyze import CLIP_LABELS, CLIP_MODELS, load_clip
+from .clip_analyze import ALL_MODELS, CLIP_LABELS, load_clip
 from .clip_embed import MODELS, TEMPLATE
 
 plt = P.plt
 
 FNDDS_FOOD = config.ML_ROOT / "data" / "raw" / "fndds" / "FoodData_Central_survey_food_csv_2024-10-31" / "food.csv"
 TOP_K = (1, 3, 5)
+BFLOAT16 = ("siglip2_so400m", "metaclip2_h14")  # text models of 0.7 and 1.2 billion parameters
 
 # Which FNDDS descriptions are the same dish as a class (re.search, case-insensitive).
 ACCEPT = {
@@ -189,6 +190,18 @@ def kcal_error(predicted: np.ndarray, true: np.ndarray) -> dict:
             "within_20pct": accuracy(err <= 0.2 * true)}
 
 
+def encode_texts(name: str, texts: list[str]) -> np.ndarray:
+    """Text vectors on the CPU with only the text model loaded; the two largest keep their word
+    tables in bfloat16 (a laptop has too little memory for them in float32)."""
+    import open_clip
+
+    from .clip_embed import encode_text, load_tower
+
+    torch.set_num_threads(4)
+    model = load_tower(name, "text", embeddings_dtype=torch.bfloat16 if name in BFLOAT16 else None)
+    return encode_text(model, open_clip.get_tokenizer(MODELS[name][0]), texts, torch.device("cpu"))
+
+
 def fndds_text(name: str, names: list[str]) -> np.ndarray:
     """Vectors of TEMPLATE.format(description) for every FNDDS food, cached per model."""
     path = config.RUNS_DIR / name / "fndds_text.npz"
@@ -196,16 +209,7 @@ def fndds_text(name: str, names: list[str]) -> np.ndarray:
         cached = np.load(path)
         if [str(n) for n in cached["names"]] == names:
             return cached["embeddings"].astype(np.float32)
-    import open_clip
-
-    from .clip_embed import encode_text
-
-    arch, weights = MODELS[name]
-    torch.set_num_threads(4)
-    model = open_clip.create_model(arch, pretrained=weights).eval()
-    model.visual = None  # only the text encoder is needed here
-    vectors = encode_text(model, open_clip.get_tokenizer(arch), [TEMPLATE.format(n) for n in names],
-                          torch.device("cpu"))
+    vectors = encode_texts(name, [TEMPLATE.format(n) for n in names])
     np.savez_compressed(path, names=np.array(names), embeddings=vectors.astype(np.float16))
     print(f"[clip] {name}: {len(names)} FNDDS names encoded", flush=True)
     return vectors
@@ -297,14 +301,14 @@ def evaluate(name: str, names: list[str], dish: np.ndarray, kcal: np.ndarray) ->
 
 
 def fig_open(results: dict) -> None:
-    n_dishes = P.thousands(results[CLIP_MODELS[0]]["vocabulary"]["dishes"])
+    n_dishes = P.thousands(results[ALL_MODELS[0]]["vocabulary"]["dishes"])
     bars = [("closed_top1", P.NEUTRAL, "лише 108 назв класів"),
             ("dishes_top1", P.ORANGE, f"{n_dishes} страв FNDDS (назви USDA)"),
             ("dishes_ua_top1", P.VIOLET, "+ 7 українських страв зі зрозумілими назвами"),
             ("dishes_catalogue_top1", P.AQUA, "+ усі 108 страв каталогу зі зрозумілими назвами")]
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.8), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(11, 1.6 + 0.8 * len(ALL_MODELS)), sharey=True)
     for ax, subset in zip(axes, SUBSETS):
-        for i, name in enumerate(CLIP_MODELS):
+        for i, name in enumerate(ALL_MODELS):
             r = results[name][subset]
             for j, (key, color, label) in enumerate(bars):
                 m = r[key]
@@ -315,14 +319,14 @@ def fig_open(results: dict) -> None:
                 ax.text(high + 0.8, y, num(value), va="center", fontsize=7.5)
         P.horizontal_grid(ax)
         ax.set_xlim(0, 110)
-        ax.set_title(f"{SUBSETS[subset]} (n = {P.thousands(results[CLIP_MODELS[0]][subset]['closed_top1']['n'])})")
+        ax.set_title(f"{SUBSETS[subset]} (n = {P.thousands(results[ALL_MODELS[0]][subset]['closed_top1']['n'])})")
         ax.set_xlabel("Перша відповідь — правильна страва, % тестових фото")
-    axes[0].set_yticks(range(len(CLIP_MODELS)), [CLIP_LABELS[n] for n in CLIP_MODELS])
+    axes[0].set_yticks(range(len(ALL_MODELS)), [CLIP_LABELS[n] for n in ALL_MODELS])
     axes[0].invert_yaxis()
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=2, fontsize=8.5, frameon=False, title="Словник:",
                title_fontsize=8.5)
-    fig.tight_layout(rect=(0, 0.12, 1, 1))
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
     P.save(fig, config.FIGURES_DIR / "14_clip_open.png")
 
 
@@ -330,13 +334,13 @@ def run() -> dict:
     P.apply_style()
     config.ensure_dirs()
     names, dish, kcal = fndds_foods()
-    results = {name: evaluate(name, names, dish, kcal) for name in CLIP_MODELS}
+    results = {name: evaluate(name, names, dish, kcal) for name in ALL_MODELS}
     results["no_match_classes"] = NO_MATCH
     results["accept"] = ACCEPT
     results["prompt"] = TEMPLATE
     write("clip_open.json", results)
     fig_open(results)
-    for name in CLIP_MODELS:
+    for name in ALL_MODELS:
         r = results[name]
         print(f"{name} {r['vocabulary']}")
         for s in SUBSETS:
