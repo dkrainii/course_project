@@ -57,7 +57,17 @@ python -m ml.foodphoto.pack                    #    ua_photos.zip → upload to 
 # runs/ from Google Drive → ml/models/foodphoto/ (best.pt is enough, last.pt is not needed)
 python -m ml.foodphoto.analyze                 # 4. figures 01–11, results/*.json (CPU, ~1 min)
 python -m ml.foodphoto.export                  # 5. ONNX model for the web app → instance/models/foodphoto/
+# Colab: ml/foodphoto/colab_clip.ipynb, Run all → clip_*, siglip2_*, dfn5b_h14, metaclip2_h14,
+#   mobileclip2_s2 folders from Drive → ml/models/foodphoto/ (image-text models, report section 10)
+python -m ml.foodphoto.clip_analyze            # 6. CLIP vs the CNN (zero-shot, linear probe), figures 12–13
+python -m ml.foodphoto.clip_open               #    open vocabulary: 4,380 FNDDS dishes, figure 14
+python -m ml.foodphoto.clip_knn                #    a few photos per dish, figure 15
+python -m ml.foodphoto.clip_models             #    eight models, Ukrainian names, CPU speed, figures 16–17
 ```
+
+The large models (MetaCLIP 2 H/14 has 1.9 billion parameters) are read one part at a time
+(`clip_embed.load_tower`); the weights are downloaded once (~16 GB for all eight; set
+`HF_HUB_CACHE` to a disk with room).
 
 The web app (`photo_model.py`) loads the exported model at start-up if it is in
 `instance/models/foodphoto/` and onnxruntime is installed; each class stands for one built-in food
