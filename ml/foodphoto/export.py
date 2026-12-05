@@ -1,6 +1,10 @@
-"""Step 5. The main model for the web app: best.pt → ONNX.
+"""Step 5. Our EfficientNet-B0 for the web app: best.pt → ONNX.
 
-Writes to instance/models/foodphoto/ (not in git):
+The app's default model is SigLIP 2 B/16 with a classifier (export_siglip.py, section 10 of the
+report); this small CNN (16 MB, ≈ 10 ms) stays available for a server with little memory:
+PHOTO_MODEL_DIR=instance/models/foodphoto_cnn.
+
+Writes to instance/models/foodphoto_cnn/ (not in git):
 
 * model.onnx — EfficientNet-B0 with softmax at the end: float32 [N, 3, 224, 224] in, class
   probabilities [N, 108] out. The web app runs it with onnxruntime (≈15 MB, no PyTorch);
@@ -10,7 +14,7 @@ Writes to instance/models/foodphoto/ (not in git):
 The export is checked twice: ONNX against PyTorch on the same tensors, and the app's own
 preprocessing (photo_model.preprocess, PIL + numpy) against torchvision's on real photos.
 
-    python -m ml.foodphoto.export            # → instance/models/foodphoto/
+    python -m ml.foodphoto.export            # → instance/models/foodphoto_cnn/
 """
 from __future__ import annotations
 
@@ -27,7 +31,7 @@ from . import config
 from .train import MEAN, STD, build_model, eval_transform
 
 ROOT = config.ML_ROOT.parent
-DEFAULT_OUT = ROOT / "instance" / "models" / "foodphoto"
+DEFAULT_OUT = ROOT / "instance" / "models" / "foodphoto_cnn"
 RUN = "effb0_finetune"
 # Interface rule from the report (section 7): from this confidence on, the first suggestion is
 # right in ≈94 % of cases and is shown as the likely answer.

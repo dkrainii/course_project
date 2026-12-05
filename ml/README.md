@@ -56,23 +56,31 @@ python -m ml.foodphoto.pack                    #    ua_photos.zip → upload to 
 #   3. train.py: the four runs (resumable; checkpoints on Google Drive)
 # runs/ from Google Drive → ml/models/foodphoto/ (best.pt is enough, last.pt is not needed)
 python -m ml.foodphoto.analyze                 # 4. figures 01–11, results/*.json (CPU, ~1 min)
-python -m ml.foodphoto.export                  # 5. ONNX model for the web app → instance/models/foodphoto/
+python -m ml.foodphoto.export                  # 5. the CNN as ONNX → instance/models/foodphoto_cnn/ (fallback)
 # Colab: ml/foodphoto/colab_clip.ipynb, Run all → clip_*, siglip2_*, dfn5b_h14, metaclip2_h14,
 #   mobileclip2_s2 folders from Drive → ml/models/foodphoto/ (image-text models, report section 10)
 python -m ml.foodphoto.clip_analyze            # 6. CLIP vs the CNN (zero-shot, linear probe), figures 12–13
 python -m ml.foodphoto.clip_open               #    open vocabulary: 4,380 FNDDS dishes, figure 14
 python -m ml.foodphoto.clip_knn                #    a few photos per dish, figure 15
 python -m ml.foodphoto.clip_models             #    eight models, Ukrainian names, CPU speed, figures 16–17
+python -m ml.foodphoto.main_model              # 7. CNN vs SigLIP 2 B/16 / MobileCLIP2 + classifier, figure 18
+python -m ml.foodphoto.export_siglip           # 8. the app's model: SigLIP 2 B/16 + classifier → instance/models/foodphoto/
 ```
+
+Steps 7–8 need train.npz of siglip2_b16 / mobileclip2_s2 (cell 14 of colab_clip.ipynb); the
+classifier is fitted once on the CPU (~20 min) and kept in `probe.npz` next to the vectors.
 
 The large models (MetaCLIP 2 H/14 has 1.9 billion parameters) are read one part at a time
 (`clip_embed.load_tower`); the weights are downloaded once (~16 GB for all eight; set
 `HF_HUB_CACHE` to a disk with room).
 
 The web app (`photo_model.py`) loads the exported model at start-up if it is in
-`instance/models/foodphoto/` and onnxruntime is installed; each class stands for one built-in food
-(`seed_foods.PHOTO_FOODS`, nutrition from USDA FNDDS). Like the Nutri-Score files, the export is not
-in git: run step 5 after cloning, or copy the folder.
+`instance/models/foodphoto/` (or in the folder of the `PHOTO_MODEL_DIR` environment variable) and
+onnxruntime is installed; each class stands for one built-in food (`seed_foods.PHOTO_FOODS`,
+nutrition from USDA FNDDS). The default model is SigLIP 2 B/16 with a classifier (355 MB, ~0.3 s
+per photo, the app process needs ~650 MB of RAM); on a server with 512 MB set
+`PHOTO_MODEL_DIR=instance/models/foodphoto_cnn` to use the CNN (16 MB). Like the Nutri-Score files,
+the exports are not in git: run steps 5 and 8 after cloning, or copy the folders.
 
 The write-up (in Ukrainian, a section of the thesis) is `reports/foodphoto/README.md`; the same
 text as a Word file is `reports/foodphoto/foodphoto_report.docx`, built from it with

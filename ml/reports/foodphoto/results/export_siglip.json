@@ -1,0 +1,219 @@
+{
+ "onnx_mb": 354.8,
+ "photos": 16,
+ "max_abs_diff": 1.6391277313232422e-06,
+ "same_top1": true,
+ "app_preprocessing_agrees": 16,
+ "confident": 0.4,
+ "confidence": {
+  "val": {
+   "0.3": {
+    "all": {
+     "share": 0.9774,
+     "precision": 0.932
+    },
+    "food101": {
+     "share": 0.9772,
+     "precision": 0.9309
+    },
+    "ua": {
+     "share": 0.9855,
+     "precision": 0.9706
+    }
+   },
+   "0.4": {
+    "all": {
+     "share": 0.9549,
+     "precision": 0.9441
+    },
+    "food101": {
+     "share": 0.9543,
+     "precision": 0.9433
+    },
+    "ua": {
+     "share": 0.9783,
+     "precision": 0.9704
+    }
+   },
+   "0.5": {
+    "all": {
+     "share": 0.9202,
+     "precision": 0.9598
+    },
+    "food101": {
+     "share": 0.9198,
+     "precision": 0.9591
+    },
+    "ua": {
+     "share": 0.9348,
+     "precision": 0.9845
+    }
+   },
+   "0.6": {
+    "all": {
+     "share": 0.8857,
+     "precision": 0.9706
+    },
+    "food101": {
+     "share": 0.8853,
+     "precision": 0.97
+    },
+    "ua": {
+     "share": 0.8986,
+     "precision": 0.9919
+    }
+   },
+   "0.7": {
+    "all": {
+     "share": 0.8437,
+     "precision": 0.9797
+    },
+    "food101": {
+     "share": 0.8428,
+     "precision": 0.9793
+    },
+    "ua": {
+     "share": 0.8768,
+     "precision": 0.9917
+    }
+   },
+   "0.8": {
+    "all": {
+     "share": 0.786,
+     "precision": 0.9877
+    },
+    "food101": {
+     "share": 0.7848,
+     "precision": 0.9874
+    },
+    "ua": {
+     "share": 0.8333,
+     "precision": 1.0
+    }
+   },
+   "0.9": {
+    "all": {
+     "share": 0.701,
+     "precision": 0.992
+    },
+    "food101": {
+     "share": 0.6992,
+     "precision": 0.9918
+    },
+    "ua": {
+     "share": 0.7681,
+     "precision": 1.0
+    }
+   }
+  },
+  "test": {
+   "0.3": {
+    "all": {
+     "share": 0.9873,
+     "precision": 0.9525
+    },
+    "food101": {
+     "share": 0.9872,
+     "precision": 0.9524
+    },
+    "ua": {
+     "share": 0.9946,
+     "precision": 0.9727
+    }
+   },
+   "0.4": {
+    "all": {
+     "share": 0.9707,
+     "precision": 0.9604
+    },
+    "food101": {
+     "share": 0.9706,
+     "precision": 0.9603
+    },
+    "ua": {
+     "share": 0.9837,
+     "precision": 0.9779
+    }
+   },
+   "0.5": {
+    "all": {
+     "share": 0.9485,
+     "precision": 0.9689
+    },
+    "food101": {
+     "share": 0.9484,
+     "precision": 0.9687
+    },
+    "ua": {
+     "share": 0.962,
+     "precision": 0.9944
+    }
+   },
+   "0.6": {
+    "all": {
+     "share": 0.917,
+     "precision": 0.9786
+    },
+    "food101": {
+     "share": 0.9169,
+     "precision": 0.9785
+    },
+    "ua": {
+     "share": 0.9402,
+     "precision": 0.9942
+    }
+   },
+   "0.7": {
+    "all": {
+     "share": 0.8842,
+     "precision": 0.9863
+    },
+    "food101": {
+     "share": 0.884,
+     "precision": 0.9862
+    },
+    "ua": {
+     "share": 0.9022,
+     "precision": 1.0
+    }
+   },
+   "0.8": {
+    "all": {
+     "share": 0.8392,
+     "precision": 0.9919
+    },
+    "food101": {
+     "share": 0.8392,
+     "precision": 0.9918
+    },
+    "ua": {
+     "share": 0.837,
+     "precision": 1.0
+    }
+   },
+   "0.9": {
+    "all": {
+     "share": 0.7573,
+     "precision": 0.9959
+    },
+    "food101": {
+     "share": 0.7574,
+     "precision": 0.9959
+    },
+    "ua": {
+     "share": 0.7337,
+     "precision": 1.0
+    }
+   }
+  }
+ },
+ "app_ua_test": {
+  "photos": 184,
+  "top1": 0.9837,
+  "top3": 0.9946,
+  "colab_vectors_top1": 0.9674,
+  "same_answer_as_colab_vectors": 181,
+  "latency_ms_median": 333.2,
+  "threads": 2
+ }
+}

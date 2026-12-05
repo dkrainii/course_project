@@ -107,35 +107,42 @@ def evaluate(name: str) -> dict:
     return out
 
 
+FIG_MODELS = ["clip_l14", "siglip2_b16"]  # the original CLIP and the model the app uses
+
+
 def fig_few(results: dict, cnn: dict, probe: dict) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), sharey=True)
-    model = "clip_l14"
-    r = results[model]
+    """probe: {model: {subset: top-1 of the classifier on all training photos}} (may lack a model)."""
+    models = [m for m in FIG_MODELS if m in results]
+    fig, axes = plt.subplots(len(models), 2, figsize=(11, 3.5 * len(models) + 0.9), sharey="row", squeeze=False)
     x = list(SHOTS)
-    for ax, subset in zip(axes, SUBSETS):
-        for key, color, label in [("photos", P.VIOLET, "N фото страви"),
-                                  ("photos_and_name", P.AQUA, "N фото + назва страви")]:
-            mean = [r["few"][str(s)][key][subset]["mean"] * 100 for s in x]
-            low = [r["few"][str(s)][key][subset]["min"] * 100 for s in x]
-            high = [r["few"][str(s)][key][subset]["max"] * 100 for s in x]
-            ax.plot(x, mean, marker="o", color=color, label=label)
-            ax.fill_between(x, low, high, color=color, alpha=0.15, linewidth=0)
-        for value, color, style, label in [
-                (r["zero_shot"][subset]["value"], P.ORANGE, "--", "лише назва страви (без фото)"),
-                (r["knn"]["test"][subset]["value"], P.INK_SECONDARY, ":", f"найближчі фото з усіх навчальних (k = {r['knn']['k']})"),
-                (probe[subset], P.NEUTRAL, "-.", "навчений класифікатор на всіх фото"),
-                (cnn[subset], P.BLUE, "-", "EfficientNet-B0 (наша модель, усі фото)")]:
-            ax.axhline(value * 100, color=color, linestyle=style, linewidth=1.3, label=label)
-        ax.set_xscale("log")
-        ax.set_xticks(x, [str(s) for s in x])
-        ax.minorticks_off()
-        P.horizontal_grid(ax)
-        ax.set_title(SUBSETS[subset])
+    for row, model in zip(axes, models):
+        r = results[model]
+        for ax, subset in zip(row, SUBSETS):
+            for key, color, label in [("photos", P.VIOLET, "N фото страви"),
+                                      ("photos_and_name", P.AQUA, "N фото + назва страви")]:
+                mean = [r["few"][str(s)][key][subset]["mean"] * 100 for s in x]
+                low = [r["few"][str(s)][key][subset]["min"] * 100 for s in x]
+                high = [r["few"][str(s)][key][subset]["max"] * 100 for s in x]
+                ax.plot(x, mean, marker="o", color=color, label=label)
+                ax.fill_between(x, low, high, color=color, alpha=0.15, linewidth=0)
+            lines = [(r["zero_shot"][subset]["value"], P.ORANGE, "--", "лише назва страви (без фото)"),
+                     (r["knn"]["test"][subset]["value"], P.INK_SECONDARY, ":", "найближчі фото з усіх навчальних")]
+            if model in probe:
+                lines.append((probe[model][subset], P.NEUTRAL, "-.", "навчений класифікатор на всіх фото"))
+            lines.append((cnn[subset], P.BLUE, "-", "EfficientNet-B0 (наша мережа, усі фото)"))
+            for value, color, style, label in lines:
+                ax.axhline(value * 100, color=color, linestyle=style, linewidth=1.3, label=label)
+            ax.set_xscale("log")
+            ax.set_xticks(x, [str(s) for s in x])
+            ax.minorticks_off()
+            P.horizontal_grid(ax)
+            ax.set_title(f"{CLIP_LABELS[model]} — {SUBSETS[subset]}")
+        row[0].set_ylabel("Top-1 на тестовій вибірці, %")
+    for ax in axes[-1]:
         ax.set_xlabel("Фото на страву, N (середнє з 5 випадкових виборів, смуга — розкид)")
-    axes[0].set_ylabel(f"Top-1 на тестовій вибірці, % ({CLIP_LABELS[model]})")
-    handles, labels = axes[0].get_legend_handles_labels()
+    handles, labels = axes[0][0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=3, fontsize=8.5, frameon=False)
-    fig.tight_layout(rect=(0, 0.13, 1, 1))
+    fig.tight_layout(rect=(0, 0.09 if len(models) > 1 else 0.13, 1, 1))
     P.save(fig, config.FIGURES_DIR / "15_clip_few_photos.png")
 
 
@@ -147,7 +154,11 @@ def run() -> dict:
     main = load(MAIN)["test"]
     cnn = {s: float((main["pred"][main["source"] == s] == main["y"][main["source"] == s]).mean()) for s in SUBSETS}
     clip = json.loads((config.RESULTS_DIR / "clip.json").read_text(encoding="utf-8"))
-    probe = {s: clip["variants"]["clip_l14/probe"][s]["top1"]["value"] for s in SUBSETS}
+    probe = {"clip_l14": {s: clip["variants"]["clip_l14/probe"][s]["top1"]["value"] for s in SUBSETS}}
+    main_path = config.RESULTS_DIR / "main_model.json"  # main_model.py: the classifiers of the newer models
+    if main_path.exists():
+        main_model = json.loads(main_path.read_text(encoding="utf-8"))["models"]
+        probe |= {m: {s: v["probe"][s]["top1"]["value"] for s in SUBSETS} for m, v in main_model.items()}
     fig_few(results, cnn, probe)
     for name, r in results.items():
         print(f"{name}: knn k={r['knn']['k']} " + " ".join(f"{s} {r['knn']['test'][s]['value']:.3f}" for s in SUBSETS)

@@ -289,8 +289,13 @@ def test_photo_api_rejects_a_file_that_is_not_an_image(app, client):
     assert res.status_code == 400 and "error" in res.get_json()
 
 
-def _tiny_onnx_model(directory, classes):
-    """A stand-in for the exported network: mean colour of the 224 × 224 crop → softmax over 3 classes."""
+CNN_INPUT = {"resize": 256, "crop": 224, "mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]}
+SIGLIP_INPUT = {"resize": 224, "crop": 224, "resize_mode": "squash", "interpolation": "bicubic",
+                "mean": [0.5, 0.5, 0.5], "std": [0.5, 0.5, 0.5]}
+
+
+def _tiny_onnx_model(directory, classes, spec=CNN_INPUT):
+    """A stand-in for the exported network: mean colour of the 224 × 224 input → softmax over 3 classes."""
     import json
 
     onnx = pytest.importorskip("onnx")
@@ -309,8 +314,7 @@ def _tiny_onnx_model(directory, classes):
     model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
     model.ir_version = 8
     onnx.save(model, str(directory / "model.onnx"))
-    meta = {"file": "model.onnx", "classes": classes, "confident": 0.5,
-            "input": {"resize": 256, "crop": 224, "mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]}}
+    meta = {"file": "model.onnx", "classes": classes, "confident": 0.5, "input": spec}
     (directory / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
 
 
@@ -332,6 +336,36 @@ def test_exported_photo_model_is_loaded_and_reads_real_images(app, tmp_path):
     assert 0.5 < hits[0]["confidence"] <= 1
     with pytest.raises(ValueError):
         ml_inference.recognize_photo(b"\xff\xd8\xff\xe0fake-jpeg")
+
+
+def test_photo_model_squashes_the_whole_photo_for_siglip(tmp_path):
+    pytest.importorskip("onnxruntime")
+    from PIL import Image
+
+    import photo_model
+
+    _tiny_onnx_model(tmp_path, ["red", "green", "blue"], SIGLIP_INPUT)
+    model = photo_model.FoodPhotoModel(tmp_path)
+    # a wide photo: red on the left and right edges, blue in the middle. A centre crop sees only
+    # blue; squashing keeps the whole photo, where red covers more than blue.
+    img = Image.new("RGB", (900, 300), (230, 20, 20))
+    img.paste((20, 20, 230), (300, 0, 600, 300))
+    photo = io.BytesIO()
+    img.save(photo, "PNG")
+    x = model.preprocess(photo.getvalue())
+    assert x.shape == (1, 3, 224, 224) and -1.0 <= x.min() and x.max() <= 1.0
+    assert x[0, 0].mean() > x[0, 2].mean()
+    assert model(photo.getvalue(), 1)[0][0] == "red"
+
+
+def test_photo_model_folder_from_the_environment(app, tmp_path, monkeypatch):
+    pytest.importorskip("onnxruntime")
+    import photo_model
+
+    _tiny_onnx_model(tmp_path, ["red", "green", "blue"])
+    app.config.pop("PHOTO_MODEL_DIR", None)
+    monkeypatch.setenv("PHOTO_MODEL_DIR", str(tmp_path))
+    assert photo_model.load_photo_model(app) and ml_inference.photo_model_ready()
 
 
 def test_photo_model_is_skipped_when_not_exported(app, tmp_path):

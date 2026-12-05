@@ -1,13 +1,20 @@
-"""The trained dish-recognition model inside the web app.
+"""The dish-recognition model inside the web app.
 
-`ml/foodphoto/export.py` writes model.onnx (EfficientNet-B0 with a softmax at the end) and
-meta.json (class order, preprocessing, confidence threshold) to `instance/models/foodphoto/`.
-This module loads them with onnxruntime and registers one callable with `ml_inference`:
-"photo bytes, k → the k most likely dishes with their probabilities".
+An exporter writes model.onnx (photo in, class probabilities out) and meta.json (class order,
+preprocessing, confidence threshold) to a folder; this module loads them with onnxruntime and
+registers one callable with `ml_inference`: "photo bytes, k → the k most likely dishes with
+their probabilities". Two exporters write this format:
 
-The preprocessing repeats the evaluation transform of training with PIL and numpy (no PyTorch
-in the web app): turn by EXIF, RGB, shorter side to 256 px, centre crop 224 × 224, ImageNet
-mean/std. export.py checks that both give the same answers.
+* `ml/foodphoto/export_siglip.py` → `instance/models/foodphoto/` (the default): the SigLIP 2
+  B/16 image encoder with a classifier trained on our photos;
+* `ml/foodphoto/export.py` → `instance/models/foodphoto_cnn/`: our EfficientNet-B0.
+
+The folder is chosen by the PHOTO_MODEL_DIR setting or environment variable.
+
+The preprocessing repeats the evaluation transform of the model with PIL and numpy (no PyTorch
+in the web app): turn by EXIF, RGB, then as meta.json says, either shorter side to `resize` and
+a centre crop (the CNN, bilinear) or the whole photo squashed to a square (SigLIP 2, bicubic);
+then mean/std. The exporters check that both give the same answers.
 
 onnxruntime is imported lazily: without it, or without the exported files, the app runs as
 before and the photo sheet says recognition is not available yet.
@@ -17,6 +24,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import os
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +35,7 @@ import ml_inference
 logger = logging.getLogger(__name__)
 
 THREADS = 2  # per request; the server answers several users at once
+RESAMPLE = {"bilinear": Image.BILINEAR, "bicubic": Image.BICUBIC}
 
 
 class FoodPhotoModel:
@@ -37,6 +46,8 @@ class FoodPhotoModel:
         self.classes: list[str] = meta["classes"]
         spec = meta["input"]
         self.resize, self.crop = int(spec["resize"]), int(spec["crop"])
+        self.squash = spec.get("resize_mode", "shortest") == "squash"
+        self.resample = RESAMPLE[spec.get("interpolation", "bilinear")]
         self.mean = np.array(spec["mean"], dtype=np.float32).reshape(3, 1, 1)
         self.std = np.array(spec["std"], dtype=np.float32).reshape(3, 1, 1)
         self.confident = float(meta.get("confident", 1.0))
@@ -58,13 +69,17 @@ class FoodPhotoModel:
     def _preprocess(self, image: bytes) -> np.ndarray:
         with Image.open(io.BytesIO(image)) as img:
             img = ImageOps.exif_transpose(img).convert("RGB")
+            if self.squash:  # open_clip resize_mode="squash": the whole photo, aspect not kept
+                img = img.resize((self.crop, self.crop), self.resample)
+                pixels = np.asarray(img, dtype=np.float32) / 255.0
+                return ((pixels.transpose(2, 0, 1) - self.mean) / self.std)[None]
             w, h = img.size
             # torchvision.transforms.Resize(int): shorter side → resize, the other side truncated
             if w <= h:
                 size = (self.resize, int(self.resize * h / w))
             else:
                 size = (int(self.resize * w / h), self.resize)
-            img = img.resize(size, Image.BILINEAR)
+            img = img.resize(size, self.resample)
             w, h = img.size
             left, top = int(round((w - self.crop) / 2.0)), int(round((h - self.crop) / 2.0))
             img = img.crop((left, top, left + self.crop, top + self.crop))
@@ -85,8 +100,11 @@ def default_directory(app) -> Path:
 
 
 def load_photo_model(app) -> bool:
-    """Register the exported model if it is there. Config PHOTO_MODEL_DIR: a path, or None to skip."""
-    directory = app.config.get("PHOTO_MODEL_DIR", default_directory(app))
+    """Register the exported model if it is there.
+
+    Config PHOTO_MODEL_DIR (or the environment variable): a path, or None to skip.
+    """
+    directory = app.config.get("PHOTO_MODEL_DIR", os.environ.get("PHOTO_MODEL_DIR") or default_directory(app))
     if not directory:
         return False
     directory = Path(directory)

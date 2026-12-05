@@ -86,7 +86,8 @@ def fit_probe(x: np.ndarray, y: np.ndarray, n_classes: int, weight_decay: float)
     return w.detach(), b.detach()
 
 
-def probe_logits(c: dict) -> tuple[np.ndarray, dict]:
+def best_probe(c: dict) -> tuple[torch.Tensor, torch.Tensor, dict]:
+    """The probe with the weight decay that is best on the validation photos: (w, b, info)."""
     n = len(c["classes"])
     scores, best = {}, None
     for wd in WEIGHT_DECAYS:
@@ -97,8 +98,24 @@ def probe_logits(c: dict) -> tuple[np.ndarray, dict]:
             best = (wd, w, b)
         print(f"[clip] probe wd={wd:g}: val top-1 {scores[wd]:.4f}", flush=True)
     wd, w, b = best
-    logits = (torch.from_numpy(c["test"]["x"]) @ w + b).numpy()
-    return logits, {"weight_decay": wd, "val_top1": {f"{k:g}": round(v, 4) for k, v in scores.items()}}
+    return w, b, {"weight_decay": wd, "val_top1": {f"{k:g}": round(v, 4) for k, v in scores.items()}}
+
+
+def cached_probe(name: str, c: dict) -> tuple[torch.Tensor, torch.Tensor, dict]:
+    """best_probe, kept in RUNS_DIR/<name>/probe.npz (fitting takes minutes on a CPU)."""
+    path = config.RUNS_DIR / name / "probe.npz"
+    if path.exists():
+        d = np.load(path)
+        if [str(x) for x in d["classes"]] == c["classes"]:
+            return torch.from_numpy(d["w"]), torch.from_numpy(d["b"]), json.loads(str(d["info"]))
+    w, b, info = best_probe(c)
+    np.savez(path, w=w.numpy(), b=b.numpy(), classes=np.array(c["classes"]), info=json.dumps(info))
+    return w, b, info
+
+
+def probe_logits(c: dict) -> tuple[np.ndarray, dict]:
+    w, b, info = best_probe(c)
+    return (torch.from_numpy(c["test"]["x"]) @ w + b).numpy(), info
 
 
 # --------------------------------------------------------------------------- metrics
