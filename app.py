@@ -588,6 +588,9 @@ def _record_failure(key: tuple) -> None:
 
 MIN_PASSWORD_LENGTH = 8
 MAIL_LIMIT = 3  # emails per address (reset) or per user (confirmation) per minute
+# Photos recognised per user per minute: each one keeps a CPU core busy for ~0.3 s (SigLIP 2),
+# far more than a person logging meals needs.
+PHOTO_LIMIT = 10
 
 RESET_TOKEN_MAX_AGE = 60 * 60          # 1 hour
 CONFIRM_TOKEN_MAX_AGE = 3 * 24 * 3600  # 3 days
@@ -1518,6 +1521,11 @@ def register_routes(app: Flask) -> None:
         image = photo.read(PHOTO_MAX_BYTES + 1)
         if len(image) > PHOTO_MAX_BYTES:
             return jsonify(error=_("The photo is too large (8 MB at most).")), 413
+        if _rate_limited(("photo", current_user.id), PHOTO_LIMIT):
+            res = jsonify(error=_("Too many attempts. Please wait a minute and try again."))
+            res.headers["Retry-After"] = str(FAILURE_WINDOW_SECONDS)
+            return res, 429
+        _record_failure(("photo", current_user.id))  # every recognition counts, not only failures
         try:
             hits = recognize_photo(image)
         except ValueError:  # not an image we can decode

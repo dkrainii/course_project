@@ -235,6 +235,25 @@ def test_photo_api_rejects_bad_uploads(app, client):
     assert client.post("/api/food/photo", data={"photo": (big, "a.jpg", "image/jpeg")}).status_code == 413
 
 
+def test_photo_api_limits_recognitions_per_user(app, client):
+    from app import PHOTO_LIMIT
+
+    with app.app_context():
+        create_user("p@user.test")
+        create_user("q@user.test")
+    calls = []
+    ml_inference.register_photo_model(lambda image, k: calls.append(1) or [])
+    login(client, "p@user.test")
+    for _ in range(PHOTO_LIMIT):
+        assert client.post("/api/food/photo", data={"photo": (_jpeg(), "a.jpg", "image/jpeg")}).status_code == 200
+    res = client.post("/api/food/photo", data={"photo": (_jpeg(), "a.jpg", "image/jpeg")})
+    assert res.status_code == 429 and res.headers["Retry-After"] == "60" and res.get_json()["error"]
+    assert len(calls) == PHOTO_LIMIT  # the model is not run once the limit is reached
+    client.get("/logout")
+    login(client, "q@user.test")  # the limit is per user
+    assert client.post("/api/food/photo", data={"photo": (_jpeg(), "a.jpg", "image/jpeg")}).status_code == 200
+
+
 def test_every_photo_class_is_a_builtin_food_with_usda_data():
     from app import PRODUCT_SEED
     from seed_foods import GENERIC_FOODS, PHOTO_FOODS, UK_NAMES
