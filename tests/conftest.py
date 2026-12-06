@@ -16,10 +16,29 @@ from app import _seed_micronutrients, _seed_products_and_links, create_app  # no
 from models import Goal, Profile, User, db  # noqa: E402
 
 
+# Optional: run the suite on another database, e.g.
+#   TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:55432/kolos_test python -m pytest -q
+# Every test then starts from an empty schema in that database (all tables are dropped first).
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "").strip()
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "sqlite_only: checks the pre-Alembic SQLite schema patching")
+
+
+def pytest_collection_modifyitems(config, items):
+    if not TEST_DATABASE_URL or TEST_DATABASE_URL.startswith("sqlite"):
+        return
+    skip = pytest.mark.skip(reason="SQLite-only: the old schema patching is not used on other databases")
+    for item in items:
+        if "sqlite_only" in item.keywords:
+            item.add_marker(skip)
+
+
 def _make_app(tmp_path, **overrides):
     config = {
         "TESTING": True,
-        "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'test.db'}",
+        "SQLALCHEMY_DATABASE_URI": TEST_DATABASE_URL or f"sqlite:///{tmp_path / 'test.db'}",
         "WTF_CSRF_ENABLED": False,
         "SCORE_MODEL_DIR": None,  # like a fresh checkout: tests register their own models
         "PHOTO_MODEL_DIR": None,
@@ -27,6 +46,8 @@ def _make_app(tmp_path, **overrides):
     config.update(overrides)
     app = create_app(config)
     with app.app_context():
+        if TEST_DATABASE_URL:
+            db.drop_all()
         db.create_all()
         _seed_micronutrients()
         _seed_products_and_links()

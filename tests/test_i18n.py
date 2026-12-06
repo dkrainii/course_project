@@ -3,6 +3,7 @@ import re
 from datetime import date
 from pathlib import Path
 
+import pytest
 from babel.messages.pofile import read_po
 
 import coach_agent
@@ -166,6 +167,7 @@ def test_coach_sees_product_names_in_the_athletes_language(app):
         assert "Carpathian yogurt" in en_tools.run("search_catalogue", {"query": "карпатський"})
 
 
+@pytest.mark.sqlite_only
 def test_migration_adds_the_ukrainian_name_column(app):
     from sqlalchemy import text
 

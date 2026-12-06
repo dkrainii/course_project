@@ -15,6 +15,7 @@ from flask import Flask, flash, jsonify, redirect, render_template, request, sen
 from flask_login import LoginManager, current_user, login_required, login_user, logout_user
 from flask_babel import Babel, force_locale, format_date, get_locale, lazy_gettext, ngettext
 from flask_babel import gettext as _
+from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from markupsafe import Markup, escape
@@ -110,8 +111,23 @@ from nutrition import (
 
 logger = logging.getLogger(__name__)
 csrf = CSRFProtect()
+# Schema changes live in migrations/ (Alembic). render_as_batch lets SQLite alter tables.
+MIGRATIONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "migrations")
+BASELINE_REVISION = "3359952ebe1c"  # the schema as it was when migrations were introduced
+migrate = Migrate(directory=MIGRATIONS_DIR, render_as_batch=True, compare_type=True)
 babel = Babel()
 
+DEFAULT_DATABASE_URL = "sqlite:///nutrition_db.db"  # relative SQLite paths live in instance/
+
+
+def database_url() -> str:
+    """DATABASE_URL from the environment (e.g. PostgreSQL), else the local SQLite file."""
+    url = os.environ.get("DATABASE_URL", "").strip() or DEFAULT_DATABASE_URL
+    # Supabase, Neon and Heroku hand out postgres:// or postgresql:// URLs; use the psycopg 3 driver.
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
 
 
 def _set_sqlite_pragmas(dbapi_connection, _connection_record):
@@ -171,13 +187,14 @@ def create_app(test_config: dict | None = None) -> Flask:
         )
         secret_key = secrets.token_hex(32)
     app.config["SECRET_KEY"] = secret_key
-    app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///nutrition_db.db"
+    app.config["SQLALCHEMY_DATABASE_URI"] = database_url()
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     if test_config:
         app.config.update(test_config)
 
     _configure_sqlite(app)
     db.init_app(app)
+    migrate.init_app(app, db)
     _register_sqlite_pragmas(app)
     csrf.init_app(app)
     babel.init_app(app, locale_selector=select_locale, default_locale=DEFAULT_LANGUAGE)
@@ -231,6 +248,8 @@ def create_app(test_config: dict | None = None) -> Flask:
 
 def _enable_wal_on_existing_db() -> None:
     """Switch the DB file to WAL once when possible; skip silently if another process holds the file."""
+    if db.engine.dialect.name != "sqlite":
+        return
     for attempt in range(3):
         try:
             with db.engine.connect() as conn:
@@ -785,7 +804,7 @@ def date_nav_context(endpoint: str, selected: date) -> dict:
 
 
 def _migrate_profile_goals_schema() -> None:
-    """Add new columns/tables to existing SQLite databases."""
+    """Legacy patching of SQLite databases made before migrations/; used once by upgrade_schema()."""
     from sqlalchemy import text
 
     profile_cols = {
@@ -833,6 +852,35 @@ def _migrate_profile_goals_schema() -> None:
         TrainerInvite.__table__.create(db.engine, checkfirst=True)
 
     db.session.commit()
+
+
+def upgrade_schema() -> None:
+    """Bring the database to the latest migration.
+
+    A database made before migrations existed (tables but no alembic_version) is first patched the
+    old way to the baseline schema and marked with it, so its data is kept and nothing is recreated.
+    """
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+    from flask_migrate import stamp, upgrade
+    from sqlalchemy import inspect
+
+    tables = set(inspect(db.engine).get_table_names())
+    if tables and "alembic_version" not in tables:
+        db.create_all()
+        if db.engine.dialect.name == "sqlite":
+            _migrate_profile_goals_schema()
+        # Only a database that really has the baseline schema may be marked with it; otherwise later
+        # migrations would run against missing columns.
+        with db.engine.connect() as conn:
+            diff = compare_metadata(MigrationContext.configure(conn), db.metadata)
+        if diff:
+            raise click.ClickException(
+                f"The database predates migrations and differs from the baseline schema in {len(diff)} "
+                "places. Back it up and create a fresh one (delete the file, then run init-db)."
+            )
+        stamp(revision=BASELINE_REVISION)
+    upgrade()
 
 
 def register_routes(app: Flask) -> None:
@@ -2269,13 +2317,11 @@ def register_routes(app: Flask) -> None:
 
     @app.cli.command("init-db")
     def init_db():
-        """Create nutrition_db.db, all tables, and seed demo data."""
+        """Create or upgrade the database schema (migrations/) and seed foods and demo data."""
         import models  # noqa: F401 — register all models before create_all
 
-        db.create_all()
-        _migrate_profile_goals_schema()
-        db_path = os.path.join(app.root_path, "nutrition_db.db")
-        print(f"SQLite database: {db_path}")
+        upgrade_schema()
+        print(f"Database: {db.engine.url.render_as_string(hide_password=True)}")
 
         _seed_micronutrients()
         _seed_products_and_links()

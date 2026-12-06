@@ -1,6 +1,7 @@
 import re
 from datetime import datetime, timedelta
 
+import pytest
 from conftest import create_user, login
 from models import TrainerInvite, User, db
 
@@ -134,6 +135,7 @@ def test_reset_link_also_confirms_the_email(app, client):
         assert User.query.filter_by(email="a@a.test").one().email_verified_at is not None
 
 
+@pytest.mark.sqlite_only
 def test_migration_treats_existing_accounts_as_confirmed(app):
     from sqlalchemy import text
 

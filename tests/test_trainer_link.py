@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 
+import pytest
 from conftest import create_user, login
 from models import TrainerInvite, User, db
 
@@ -171,6 +172,7 @@ def test_join_link_flow_and_safe_redirect(app, client):
     assert "evil.test" not in resp.headers["Location"]
 
 
+@pytest.mark.sqlite_only
 def test_migration_creates_invites_table(app):
     from sqlalchemy import text
 

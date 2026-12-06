@@ -2,6 +2,8 @@ import json
 import re
 from datetime import date, timedelta
 
+import pytest
+
 import food_db
 from conftest import create_user, login
 from models import SOURCE_OFF, SOURCE_QUICK, SOURCE_USER, FavoriteProduct, FoodLog, Product, db
@@ -199,6 +201,7 @@ def test_copy_meals_from_previous_day(app, client, monkeypatch):
     assert "evil" not in evil.headers["Location"]
 
 
+@pytest.mark.sqlite_only
 def test_migration_drops_the_old_meal_column(app):
     from sqlalchemy import text
 

@@ -1,3 +1,4 @@
+import pytest
 from conftest import create_user, login
 from models import Goal, User, db
 
@@ -164,6 +165,7 @@ def test_profile_goal_change_checks_direction(app, client):
         assert Goal.query.filter_by(user_id=user_id, status="active").one().goal_type == "weight_loss"
 
 
+@pytest.mark.sqlite_only
 def test_migration_adds_consent_column(app):
     from sqlalchemy import text
 
