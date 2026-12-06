@@ -295,38 +295,37 @@
       </span>
     </a>
 
-    {% if checkin %}
+    {#- Weekly check-in. With a trainer, the trainer decides on the target (trainer_client.html);
+        on your own you see it only once it has a believable answer. -#}
+    {% if checkin and not trainer and ((checkin.ready and checkin.plausible) or (targets and targets.is_adaptive)) %}
     <section class="{{ ui.card }} p-5 sm:p-7" aria-labelledby="checkin-heading">
-      <div class="flex items-start justify-between gap-3">
+      <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="checkin-heading" class="{{ ui.h2 }}">{{ _('Weekly check-in') }}</h2>
-          <p class="text-[13px] text-fg-muted mt-0.5">{{ _('Your real energy needs from intake and weigh-ins · last %(n)s days', n=checkin.window_days) }}</p>
+          <p class="text-[13px] text-fg-muted mt-1">{{ _('Your real energy needs from intake and weigh-ins · last %(n)s days', n=checkin.window_days) }}</p>
         </div>
         {% if targets and targets.is_adaptive %}
         <span class="shrink-0 {{ ui.badge }} bg-primary text-on-primary">{{ _('Adaptive target on') }}</span>
         {% endif %}
       </div>
-
-      {% if checkin.ready %}
-      <dl class="mt-5 grid grid-cols-3 border-y border-line">
-        {% for label, value, unit in [
-          (_('Real TDEE'), checkin.real_tdee, _('kcal')),
-          (_('Avg intake'), checkin.avg_intake, _('kcal')),
-          (_('Weight'), '%+.1f'|format(checkin.weight_change), _('kg')),
-        ] %}
-        <div class="py-3 pr-3 [&:not(:first-child)]:border-l [&:not(:first-child)]:border-line [&:not(:first-child)]:pl-3">
-          <dt class="text-[13px] font-medium text-fg-muted">{{ label }}</dt>
-          <dd class="mt-1"><span class="figure text-[32px]">{{ value }}</span> <span class="text-[13px] text-fg-muted">{{ unit }}</span></dd>
+      {% if checkin.ready and checkin.plausible %}
+      <dl class="mt-5 grid grid-cols-2 border-y border-line">
+        <div class="py-3 pr-4">
+          <dt class="text-[13px] font-medium text-fg-muted">{{ _('Real TDEE') }}</dt>
+          <dd class="mt-1"><span class="figure text-[40px]">{{ checkin.real_tdee }}</span> <span class="text-[13px] text-fg-muted">{{ _('kcal') }}</span></dd>
         </div>
-        {% endfor %}
+        <div class="py-3 pl-4 border-l border-line">
+          <dt class="text-[13px] font-medium text-fg-muted">{{ _('Suggested target') }}</dt>
+          <dd class="mt-1"><span class="figure text-[40px]">{{ checkin.suggested_target }}</span> <span class="text-[13px] text-fg-muted">{{ _('kcal') }}</span></dd>
+        </div>
       </dl>
-      <p class="mt-4 text-[15px] leading-relaxed">
-        {% if checkin.formula_tdee %}{{ _('The formula estimate is %(n)s kcal.', n=checkin.formula_tdee) }} {% endif %}
-        {{ _('For %(goal)s we suggest <strong>%(n)s kcal</strong> a day', goal=_(checkin.goal_label)|lower, n=checkin.suggested_target)|safe }}{% if targets and targets.calories == checkin.suggested_target %}
-        {{ _("— that's your current target") }}{% elif targets %} {{ _('(now %(n)s)', n=targets.calories) }}{% endif %}.
+      <p class="mt-3 max-w-[65ch] text-[13px] text-fg-muted">
+        {{ _('From %(n)s kcal a day on average and %(kg)s kg on the scale.', n=checkin.avg_intake, kg='%+.1f'|format(checkin.weight_change)) }}
+        {% if checkin.formula_tdee %}{{ _('The formula estimate is %(n)s kcal.', n=checkin.formula_tdee) }}{% endif %}
       </p>
+      {% endif %}
       <div class="mt-5 flex flex-col sm:flex-row gap-2">
-        {% if not targets or targets.calories != checkin.suggested_target %}
+        {% if checkin.ready and checkin.plausible and (not targets or targets.calories != checkin.suggested_target) %}
         <form method="post" action="{{ url_for('apply_adaptive_target') }}" class="sm:w-auto">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="{{ ui.btn_primary }} w-full sm:w-auto">{{ _('Apply %(n)s kcal', n=checkin.suggested_target) }}</button>
@@ -340,36 +339,9 @@
         </form>
         {% endif %}
       </div>
-      {% else %}
-      {% set logged_pct = [checkin.days_logged / checkin.min_days_logged * 100, 100]|min %}
-      {% set span_pct = [checkin.weigh_in_span / checkin.min_weigh_in_span * 100, 100]|min %}
-      <p class="mt-4 text-[15px] text-fg-muted">{{ _('Keep logging — the check-in unlocks when you have:') }}</p>
-      <ul class="mt-4 space-y-4">
-        {% for label, done, need, pct in [
-          (_('Days with food logged'), checkin.days_logged, checkin.min_days_logged, logged_pct),
-          (_('Days between first and last weigh-in'), checkin.weigh_in_span, checkin.min_weigh_in_span, span_pct),
-        ] %}
-        <li>
-          <div class="flex items-baseline justify-between mb-2 text-[15px]">
-            <span>{{ label }}</span>
-            <span class="font-mono text-sm tabular-nums text-fg-muted"><strong class="font-medium text-fg">{{ [done, need]|min }}</strong> / {{ need }}</span>
-          </div>
-          <div class="h-1.5 bg-track overflow-hidden" role="progressbar" aria-label="{{ label }}"
-               aria-valuemin="0" aria-valuemax="{{ need }}" aria-valuenow="{{ [done, need]|min }}">
-            <div class="bar-fill h-full bg-fg" style="width: {{ pct }}%"></div>
-          </div>
-        </li>
-        {% endfor %}
-      </ul>
-      {% if targets and targets.is_adaptive %}
-      <form method="post" action="{{ url_for('apply_adaptive_target') }}" class="mt-5">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="action" value="reset">
-        <button type="submit" class="{{ ui.btn_secondary }} w-full sm:w-auto">{{ _('Use calculated target (%(n)s)', n=targets.calculated_calories) }}</button>
-      </form>
-      {% endif %}
-      {% endif %}
     </section>
+    {% elif trainer and targets and targets.is_adaptive %}
+    <p class="rounded border-l-2 border-fg bg-surface px-4 py-3 text-sm">{{ _('Your trainer set your daily target to %(n)s kcal from your weekly check-in.', n=targets.calories) }}</p>
     {% endif %}
 
 

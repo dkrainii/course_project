@@ -116,3 +116,59 @@ def test_changing_goal_type_clears_override(app, client):
     with app.app_context():
         assert _profile(uid).calorie_target_override is None
 
+
+
+# --- check-in with a trainer --------------------------------------------------------
+
+def test_with_a_trainer_the_athlete_cannot_change_the_target(app, client):
+    with app.app_context():
+        trainer = create_user("tr@coach.test", role="trainer")
+        uid = create_user("ath@user.test", trainer=trainer).id
+        _seed_history(uid)
+    login(client, "ath@user.test")
+    client.post("/targets/adaptive")
+    with app.app_context():
+        assert _profile(uid).calorie_target_override is None
+    assert "Weekly check-in" not in client.get("/dashboard").get_data(as_text=True)
+
+
+def test_trainer_applies_and_resets_the_target_and_the_athlete_is_told(app, client):
+    from models import Recommendation
+
+    with app.app_context():
+        trainer = create_user("tr@coach.test", role="trainer")
+        uid = create_user("ath@user.test", trainer=trainer).id
+        _seed_history(uid)
+    login(client, "tr@coach.test")
+    page = client.get(f"/trainer/client/{uid}").get_data(as_text=True)
+    assert "Weekly check-in" in page and "Apply 2270 kcal" in page
+
+    client.post(f"/trainer/client/{uid}/target", data={"calories": "900"})  # the number is recomputed
+    with app.app_context():
+        assert _profile(uid).calorie_target_override == 2270
+        notes = [r.content for r in Recommendation.query.all()]
+        assert any("2270" in n for n in notes)
+
+    client.post(f"/trainer/client/{uid}/target", data={"action": "reset"})
+    with app.app_context():
+        assert _profile(uid).calorie_target_override is None
+        assert Recommendation.query.count() == 2
+    client.get("/logout")
+
+    login(client, "ath@user.test")
+    assert "2270 kcal from your weekly check-in" in client.get("/dashboard").get_data(as_text=True)
+
+
+def test_inconsistent_data_offer_no_target(app, client):
+    with app.app_context():
+        trainer = create_user("tr@coach.test", role="trainer")
+        uid = create_user("ath@user.test", trainer=trainer).id
+        # 1500 kcal a day while gaining 2 kg in 10 days: no body works like that.
+        _seed_history(uid, kcal_per_day=1500, start_kg=80.0, end_kg=82.0)
+        c = weekly_checkin(uid, _profile(uid), _goal(uid))
+        assert c["ready"] is True and c["plausible"] is False and c["suggested_target"] is None
+    login(client, "tr@coach.test")
+    assert "The data disagree" in client.get(f"/trainer/client/{uid}").get_data(as_text=True)
+    client.post(f"/trainer/client/{uid}/target")
+    with app.app_context():
+        assert _profile(uid).calorie_target_override is None

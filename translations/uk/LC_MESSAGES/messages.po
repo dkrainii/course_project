@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-06 19:33+0200\n"
+"POT-Creation-Date: 2026-12-06 19:42+0200\n"
 "PO-Revision-Date: 2026-09-27 12:03+0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: uk\n"
@@ -299,6 +299,9 @@ msgstr "%(coach)s не змогло відповісти. Спробуйте щ�
 msgid "Chat cleared."
 msgstr "Чат очищено."
 
+msgid "Your trainer manages your calorie target."
+msgstr "Вашою ціллю калорій керує тренер."
+
 msgid "Back to the calculated calorie target."
 msgstr "Повернено розраховану ціль калорій."
 
@@ -563,6 +566,24 @@ msgstr "Ви підключені до тренера %(email)s."
 
 msgid "You disconnected from your trainer."
 msgstr "Ви відключилися від тренера."
+
+msgid "The athlete has not completed their profile yet."
+msgstr "Спортсмен ще не заповнив профіль."
+
+#, python-format
+msgid "I set your daily calorie target back to the calculated %(kcal)s kcal."
+msgstr "Я повернув вашу денну ціль калорій до розрахункових %(kcal)s ккал."
+
+msgid "The check-in has no reliable target yet."
+msgstr "Check-in поки не має надійної цілі."
+
+#, python-format
+msgid "I set your daily calorie target to %(kcal)s kcal from your weekly check-in."
+msgstr "Я встановив вашу денну ціль калорій %(kcal)s ккал за тижневим check-in."
+
+#, python-format
+msgid "Daily target set to %(kcal)s kcal. The athlete was told."
+msgstr "Денну ціль встановлено: %(kcal)s ккал. Спортсмена повідомлено."
 
 msgid "Recommendation message cannot be empty."
 msgstr "Рекомендація не може бути порожньою."
@@ -1266,23 +1287,16 @@ msgstr "Адаптивна ціль увімкнена"
 msgid "Real TDEE"
 msgstr "Реальний TDEE"
 
-msgid "Avg intake"
-msgstr "Сер. споживання"
+msgid "Suggested target"
+msgstr "Рекомендована ціль"
+
+#, python-format
+msgid "From %(n)s kcal a day on average and %(kg)s kg on the scale."
+msgstr "За середніми %(n)s ккал на день і зміною ваги %(kg)s кг."
 
 #, python-format
 msgid "The formula estimate is %(n)s kcal."
 msgstr "Оцінка за формулою — %(n)s ккал."
-
-#, python-format
-msgid "For %(goal)s we suggest <strong>%(n)s kcal</strong> a day"
-msgstr "Для мети «%(goal)s» пропонуємо <strong>%(n)s ккал</strong> на день"
-
-msgid "— that's your current target"
-msgstr "— це ваша поточна ціль"
-
-#, python-format
-msgid "(now %(n)s)"
-msgstr "(зараз %(n)s)"
 
 #, python-format
 msgid "Apply %(n)s kcal"
@@ -1292,18 +1306,9 @@ msgstr "Застосувати %(n)s ккал"
 msgid "Use calculated (%(n)s)"
 msgstr "Повернути розраховану (%(n)s)"
 
-msgid "Keep logging — the check-in unlocks when you have:"
-msgstr "Продовжуйте записувати — чекін відкриється, коли буде:"
-
-msgid "Days with food logged"
-msgstr "Днів із записами їжі"
-
-msgid "Days between first and last weigh-in"
-msgstr "Днів між першим і останнім зважуванням"
-
 #, python-format
-msgid "Use calculated target (%(n)s)"
-msgstr "Повернути розраховану ціль (%(n)s)"
+msgid "Your trainer set your daily target to %(n)s kcal from your weekly check-in."
+msgstr "Тренер встановив вашу денну ціль %(n)s ккал за тижневим check-in."
 
 msgid "Macro distribution"
 msgstr "Розподіл БЖВ"
@@ -2078,6 +2083,32 @@ msgstr "Ключові мікронутрієнти"
 msgid "No data yet."
 msgstr "Поки немає даних."
 
+#, python-format
+msgid "Needs %(need)s days with food (now %(n)s) and weigh-ins %(span)s or more days apart (now %(s)s)."
+msgstr ""
+"Потрібно %(need)s днів із записаною їжею (зараз %(n)s) і зважування з проміжком від %(span)s днів"
+" (зараз %(s)s)."
+
+msgid "Avg intake"
+msgstr "Сер. споживання"
+
+msgid "Current target"
+msgstr "Поточна ціль"
+
+#, python-format
+msgid "For %(goal)s we suggest <strong>%(n)s kcal</strong> a day"
+msgstr "Для мети «%(goal)s» пропонуємо <strong>%(n)s ккал</strong> на день"
+
+msgid ""
+"The data disagree: this intake and this weight change cannot both be right. Check the athlete’s "
+"food log and weigh-ins before changing the target."
+msgstr ""
+"Дані суперечать одне одному: таке споживання і така зміна ваги не можуть бути правдою одночасно. "
+"Перевірте журнал їжі та зважування спортсмена, перш ніж змінювати ціль."
+
+msgid "The athlete gets a note when you change the target."
+msgstr "Спортсмен отримає повідомлення, коли ви зміните ціль."
+
 msgid "New recommendation"
 msgstr "Нова рекомендація"
 
@@ -2205,4 +2236,22 @@ msgstr "Видалити спортсмена"
 
 #~ msgid "Approved"
 #~ msgstr "Схвалені"
+
+#~ msgid "— that's your current target"
+#~ msgstr "— це ваша поточна ціль"
+
+#~ msgid "(now %(n)s)"
+#~ msgstr "(зараз %(n)s)"
+
+#~ msgid "Keep logging — the check-in unlocks when you have:"
+#~ msgstr "Продовжуйте записувати — чекін відкриється, коли буде:"
+
+#~ msgid "Days with food logged"
+#~ msgstr "Днів із записами їжі"
+
+#~ msgid "Days between first and last weigh-in"
+#~ msgstr "Днів між першим і останнім зважуванням"
+
+#~ msgid "Use calculated target (%(n)s)"
+#~ msgstr "Повернути розраховану ціль (%(n)s)"
 

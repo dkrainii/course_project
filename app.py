@@ -1268,6 +1268,9 @@ def register_routes(app: Flask) -> None:
     @login_required
     def apply_adaptive_target():
         back = url_for("dashboard") + "#insights"
+        if current_user.trainer_id:
+            flash(_("Your trainer manages your calorie target."), "error")
+            return redirect(back)
         profile = Profile.query.filter_by(user_id=current_user.id).first()
         if request.form.get("action") == "reset":
             if profile and profile.calorie_target_override:
@@ -1281,7 +1284,7 @@ def register_routes(app: Flask) -> None:
             return redirect(url_for("profile_page"))
         # Recomputed on the server: the form only says "apply", never the number.
         checkin = weekly_checkin(current_user.id, profile, get_active_goal(current_user.id))
-        if not checkin["ready"]:
+        if not checkin["ready"] or not checkin["plausible"]:
             flash(_("Not enough data yet for a check-in."), "error")
             return redirect(back)
         profile.calorie_target_override = checkin["suggested_target"]
@@ -2098,6 +2101,7 @@ def register_routes(app: Flask) -> None:
         summary = daily_nutrition_summary(client.id, today)
         micronutrient_totals = daily_micronutrient_totals(client.id, today)
         profile = Profile.query.filter_by(user_id=client.id).first()
+        client_goal = get_active_goal(client.id)
         # Legacy AI drafts still wait for the trainer; everything else is advice the athlete has
         pending_recs = [
             r for r in Recommendation.query.join(Report)
@@ -2124,7 +2128,56 @@ def register_routes(app: Flask) -> None:
             water=water_state(client.id, today, profile),
             streak=logging_streak(client.id, today),
             weight_log=weight_summary(client.id),
+            checkin=weekly_checkin(client.id, profile, client_goal) if profile_complete(profile) else None,
+            targets=calculate_daily_targets(profile, client_goal) if profile_complete(profile) else None,
         )
+
+    @app.route("/trainer/client/<int:client_id>/target", methods=["POST"])
+    @login_required
+    @role_required("trainer", "admin")
+    def trainer_client_target(client_id: int):
+        """The trainer applies the athlete's weekly check-in target, or goes back to the formula.
+        The athlete hears about it as a piece of trainer advice, in their own language."""
+        client = get_trainer_client(current_user.id, client_id)
+        if not client:
+            flash(_("Client not found or not assigned to you."), "error")
+            return redirect(url_for("trainer_dashboard"))
+        back = url_for("trainer_client", client_id=client_id)
+        profile = Profile.query.filter_by(user_id=client.id).first()
+        if not profile_complete(profile):
+            flash(_("The athlete has not completed their profile yet."), "error")
+            return redirect(back)
+
+        goal = get_active_goal(client.id)
+        if request.form.get("action") == "reset":
+            if not profile.calorie_target_override:
+                return redirect(back)
+            profile.calorie_target_override = None
+            kcal = calculate_daily_targets(profile, goal)["calories"]
+            message = lazy_gettext("I set your daily calorie target back to the calculated %(kcal)s kcal.", kcal=kcal)
+        else:
+            checkin = weekly_checkin(client.id, profile, goal)  # recomputed: the form never sends a number
+            if not checkin["ready"] or not checkin["plausible"]:
+                flash(_("The check-in has no reliable target yet."), "error")
+                return redirect(back)
+            kcal = checkin["suggested_target"]
+            profile.calorie_target_override = kcal
+            message = lazy_gettext("I set your daily calorie target to %(kcal)s kcal from your weekly check-in.",
+                                   kcal=kcal)
+
+        with force_locale(client.language or DEFAULT_LANGUAGE):
+            note = str(message)
+        report = Report(user_id=client.id, nutrition_summary="Trainer recommendation", ai_grade=None)
+        db.session.add(report)
+        db.session.flush()
+        db.session.add(Recommendation(report_id=report.id, content=note, status=REC_SENT))
+        try:
+            db_commit_with_retry()
+            flash(_("Daily target set to %(kcal)s kcal. The athlete was told.", kcal=kcal), "success")
+        except OperationalError:
+            db.session.rollback()
+            flash(_("Could not save the target. Please try again."), "error")
+        return redirect(back)
 
     @app.route("/trainer/client/<int:client_id>/recommend", methods=["POST"])
     @login_required
