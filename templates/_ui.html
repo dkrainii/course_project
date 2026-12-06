@@ -29,14 +29,6 @@
 
 {#- Badges (alpha tints work on light and dark) -#}
 {% set badge = 'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold' %}
-{% set meal_styles = {
-  'breakfast': 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-  'lunch': 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  'dinner': 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
-  'snack': 'bg-pink-500/15 text-pink-700 dark:text-pink-300',
-} %}
-{% set meal_default = 'bg-slate-500/15 text-fg-muted' %}
-{% set meal_dots = {'breakfast': 'bg-amber-400', 'lunch': 'bg-emerald-500', 'dinner': 'bg-indigo-500', 'snack': 'bg-pink-500'} %}
 
 {#- Nutri-Score grade chip; a dashed outline marks a grade predicted by the Kolos model. -#}
 {% macro grade_chip(grade, source=none) -%}
@@ -52,20 +44,19 @@
 
 {#- Food log row: swipe left to delete on touch, trash button (with action-sheet confirm) on pointer devices.
     Form contract unchanged: POST delete_food_log(entry_id) with csrf_token + next. -#}
-{% macro food_row(log, next_url, show_meal=false) -%}
+{% macro food_row(log, next_url) -%}
 <div class="swipe-row">
   <form method="post" action="{{ url_for('delete_food_log', entry_id=log.id) }}" id="del-{{ log.id }}" class="swipe-actions"
-        data-confirm="{{ _('Delete “%(name)s” from %(meal)s?', name=log.product.local_name, meal=_(log.meal_type|capitalize)|lower) }}" data-confirm-action="{{ _('Delete entry') }}">
+        data-confirm="{{ _('Delete “%(name)s”?', name=log.product.local_name) }}" data-confirm-action="{{ _('Delete entry') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="next" value="{{ next_url }}">
     <button type="submit" data-no-confirm tabindex="-1" class="w-[88px] bg-red-500 text-white text-[15px] font-semibold">{{ _('Delete') }}</button>
   </form>
   <div class="swipe-content {{ list_row }} pr-2 sm:pr-3">
-    {% if show_meal %}<span class="h-2.5 w-2.5 shrink-0 rounded-full {{ meal_dots.get(log.meal_type, 'bg-slate-400') }}" aria-hidden="true"></span>{% endif %}
     {% set g = product_grade(log.product) %}{{ grade_chip(g[0], g[1]) }}
     <div class="min-w-0 flex-1">
       <p class="truncate text-[15px] font-medium">{{ log.product.local_name }}</p>
-      <p class="text-[13px] text-fg-muted tabular-nums">{% if show_meal %}<span>{{ _(log.meal_type|capitalize) }}</span> · {% endif %}{{ _('%(n)s g', n=log.portion_grams) }}</p>
+      <p class="text-[13px] text-fg-muted tabular-nums">{{ _('%(n)s g', n=log.portion_grams) }}</p>
     </div>
     <p class="shrink-0 text-[15px] font-semibold tabular-nums">{{ "%.0f"|format(log.calories) }} <span class="text-xs font-medium text-fg-muted">{{ _('kcal') }}</span></p>
     <button type="submit" form="del-{{ log.id }}" title="{{ _('Delete') }}" aria-label="{{ _('Delete %(name)s', name=log.product.local_name) }}" class="pointer-only {{ btn_icon_danger }}">

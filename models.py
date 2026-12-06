@@ -206,7 +206,6 @@ class FoodLog(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
     date: Mapped[date] = mapped_column(db.Date, nullable=False, default=date.today, index=True)
-    meal_type: Mapped[str] = mapped_column(db.String(50), nullable=False)
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), nullable=False)
     portion_grams: Mapped[float] = mapped_column(Numeric(8, 2), nullable=False)
 

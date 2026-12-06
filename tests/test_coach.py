@@ -106,7 +106,7 @@ def test_gemini_agent_runs_tools_and_stores_cleaned_report(app, monkeypatch, gem
             foods=[{"product_id": skyr, "portion_grams": 200, "reason": "Protein"},
                    {"product_id": private, "portion_grams": 50, "reason": "not yours"},
                    {"product_id": 999999, "portion_grams": 50, "reason": "made up"}],
-            dishes=[{"name": "Skyr oats", "meal_type": "breakfast", "why": "Protein breakfast",
+            dishes=[{"name": "Skyr oats", "why": "Protein breakfast",
                      "ingredients": [{"product_id": skyr, "name": "skyr", "grams": 200},
                                      {"product_id": oats, "name": "oats", "grams": 50},
                                      {"product_id": None, "name": "cinnamon", "grams": 2}]}],
@@ -213,7 +213,8 @@ def test_malformed_report_fields_are_dropped(app):
     assert cleaned["summary"] == "Ok" and cleaned["highlights"] == [] and cleaned["issues"] == ["Low fibre"]
     assert cleaned["changes"] == [{"title": "Eat greens", "detail": ""}]
     assert [(f["product_id"], f["portion_grams"]) for f in cleaned["foods"]] == [(rice, 100)]
-    assert [(d["name"], d["kcal"], d["meal_type"]) for d in cleaned["dishes"]] == [("Rice bowl", 195, "snack")]
+    assert [(d["name"], d["kcal"]) for d in cleaned["dishes"]] == [("Rice bowl", 195)]
+    assert "meal_type" not in cleaned["dishes"][0]
 
 
 # --- Groq -------------------------------------------------------------------------------
@@ -259,8 +260,8 @@ def test_tools_are_bound_to_one_athlete(app):
         other = create_user("theirs@user.test").id
         shared = _product("Shared rice")
         secret = _product("Secret rice", owner=other)
-        db.session.add(FoodLog(user_id=other, date=today, meal_type="lunch", product_id=secret, portion_grams=100))
-        db.session.add(FoodLog(user_id=me, date=today, meal_type="lunch", product_id=shared, portion_grams=150))
+        db.session.add(FoodLog(user_id=other, date=today, product_id=secret, portion_grams=100))
+        db.session.add(FoodLog(user_id=me, date=today, product_id=shared, portion_grams=150))
         db.session.commit()
 
         tools = coach_agent.CoachTools(me, today)
@@ -284,7 +285,7 @@ def _stored_report(user_id, product_id):
         "changes": [{"title": "More fish", "detail": "Twice a week."}],
         "foods": [{"product_id": product_id, "name": "Test salmon", "portion_grams": 150, "kcal": 300,
                    "protein_per_100g": 20, "reason": "Omega-3"}],
-        "dishes": [{"name": "Salmon bowl", "meal_type": "dinner", "why": "Omega-3", "kcal": 520,
+        "dishes": [{"name": "Salmon bowl", "why": "Omega-3", "kcal": 520,
                     "protein_g": 35, "fat_g": 20, "carbs_g": 45,
                     "ingredients": [{"product_id": product_id, "name": "Test salmon", "grams": 150}]}],
     }
@@ -328,6 +329,6 @@ def test_log_food_prefills_product_and_grams(app, client):
         create_user("pre@user.test")
         pid = _product("Prefill oats")
     login(client, "pre@user.test")
-    html = client.get(f"/log-food?product={pid}&grams=150&meal=dinner").get_data(as_text=True)
+    html = client.get(f"/log-food?product={pid}&grams=150").get_data(as_text=True)
     data = json.loads(re.search(r'id="pickerData">(.*?)</script>', html, re.S).group(1))
     assert data["preselected"]["id"] == pid and data["preselected"]["portion"] == 150

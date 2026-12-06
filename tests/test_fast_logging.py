@@ -35,8 +35,8 @@ def test_recent_products_remember_last_portion(app, client, monkeypatch):
         create_user("r@user.test")
         pid = _product()
     login(client, "r@user.test")
-    client.post("/log-food", data={"product_id": pid, "portion_grams": 60, "meal_type": "breakfast"})
-    client.post("/log-food", data={"product_id": pid, "portion_grams": 45, "meal_type": "breakfast"})
+    client.post("/log-food", data={"product_id": pid, "portion_grams": 60})
+    client.post("/log-food", data={"product_id": pid, "portion_grams": 45})
     data = _picker_data(client.get("/log-food").get_data(as_text=True))
     assert [(p["id"], p["portion"]) for p in data["recent"]] == [(pid, 45.0)]
     assert any(p["id"] == pid for p in data["catalogue"])
@@ -130,21 +130,38 @@ def test_quick_add_logs_hidden_private_entry(app, client, monkeypatch):
     with app.app_context():
         create_user("q@user.test")
     login(client, "q@user.test")
-    resp = client.post("/log-food/quick", data={"calories": "420", "meal_type": "dinner", "name": "Pho",
+    resp = client.post("/log-food/quick", data={"calories": "420", "name": "Pho",
                                                 "proteins": "20", "next": "/dashboard"})
     assert resp.status_code == 302 and resp.headers["Location"].endswith("/dashboard")
     with app.app_context():
         log = FoodLog.query.one()
-        assert log.meal_type == "dinner" and float(log.portion_grams) == 100
+        assert float(log.portion_grams) == 100
         assert log.product.source == SOURCE_QUICK and round(log.calories) == 420
     assert client.get("/api/products/search?q=pho&remote=0").get_json()["results"] == []
     assert all(p["name"] != "Pho" for p in _picker_data(client.get("/log-food").get_data(as_text=True))["recent"])
-    bad = client.post("/log-food/quick", data={"calories": "0", "meal_type": "dinner"}, follow_redirects=True)
+    bad = client.post("/log-food/quick", data={"calories": "0"}, follow_redirects=True)
     assert "between 1 and 5000" in bad.get_data(as_text=True)
-    assert client.post("/log-food/quick", data={"calories": "100", "meal_type": "brunch"}).status_code == 302
     with app.app_context():
         assert FoodLog.query.count() == 1
     assert calls == []
+
+
+def test_food_entries_have_no_meal(app, client, monkeypatch):
+    _no_network(monkeypatch)
+    with app.app_context():
+        create_user("m@user.test")
+        pid = _product()
+    login(client, "m@user.test")
+    for page in ("/log-food", "/dashboard"):
+        html = client.get(page).get_data(as_text=True)
+        assert "meal_type" not in html and "Breakfast" not in html and "Dinner" not in html
+    client.post("/log-food", data={"product_id": pid, "portion_grams": 50})
+    client.post("/log-food/quick", data={"calories": "200"})
+    with app.app_context():
+        assert FoodLog.query.count() == 2
+        assert "meal_type" not in FoodLog.__table__.columns
+    dash = client.get("/dashboard").get_data(as_text=True)
+    assert "Test oats" in dash and "Breakfast" not in dash and "Dinner" not in dash
 
 
 # --- copy meals ---------------------------------------------------------------------
@@ -156,22 +173,22 @@ def test_copy_meals_from_previous_day(app, client, monkeypatch):
     with app.app_context():
         user = create_user("cp@user.test")
         pid = _product()
-        for meal, grams in (("breakfast", 80), ("breakfast", 20), ("lunch", 150)):
-            db.session.add(FoodLog(user_id=user.id, date=yesterday, meal_type=meal, product_id=pid, portion_grams=grams))
+        for grams in (80, 20, 150):
+            db.session.add(FoodLog(user_id=user.id, date=yesterday, product_id=pid, portion_grams=grams))
         db.session.commit()
     login(client, "cp@user.test")
 
     dash = client.get("/dashboard").get_data(as_text=True)
     assert "Copy yesterday · 3 items" in dash
 
-    client.post("/log-food/copy", data={"date": today.isoformat(), "meal_type": "breakfast"})
+    page = client.get("/log-food").get_data(as_text=True)
+    assert "3 items" in page and "950 kcal" in page  # 250 g × 380 kcal / 100 g
+    assert "Repeat yesterday" in page and "Test oats" in page and "Add to today" in page
+    copied = client.post("/log-food/copy", data={"date": today.isoformat()}, follow_redirects=True)
+    assert "Copied 3 items from" in copied.get_data(as_text=True)
     with app.app_context():
-        copied = FoodLog.query.filter_by(date=today).order_by(FoodLog.id).all()
-        assert [(l.meal_type, float(l.portion_grams)) for l in copied] == [("breakfast", 80), ("breakfast", 20)]
-
-    client.post("/log-food/copy", data={"date": today.isoformat(), "meal_type": "all"})
-    with app.app_context():
-        assert FoodLog.query.filter_by(date=today).count() == 5
+        logs = FoodLog.query.filter_by(date=today).order_by(FoodLog.id).all()
+        assert [float(l.portion_grams) for l in logs] == [80, 20, 150]
 
     empty = client.post("/log-food/copy", data={"date": (today - timedelta(days=5)).isoformat()}, follow_redirects=True)
     assert "Nothing to copy" in empty.get_data(as_text=True)
@@ -180,3 +197,56 @@ def test_copy_meals_from_previous_day(app, client, monkeypatch):
     assert "different day" in same.get_data(as_text=True)
     evil = client.post("/log-food/copy", data={"date": today.isoformat(), "next": "//evil.test"})
     assert "evil" not in evil.headers["Location"]
+
+
+def test_migration_drops_the_old_meal_column(app):
+    from sqlalchemy import text
+
+    from app import _migrate_profile_goals_schema
+
+    with app.app_context():
+        user = create_user("old@user.test")
+        pid = _product()
+        db.session.execute(text("DROP TABLE food_logs"))
+        db.session.execute(text(
+            "CREATE TABLE food_logs (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, date DATE NOT NULL,"
+            " meal_type VARCHAR(50) NOT NULL, product_id INTEGER NOT NULL, portion_grams NUMERIC(8, 2) NOT NULL)"))
+        db.session.execute(text(f"INSERT INTO food_logs (user_id, date, meal_type, product_id, portion_grams)"
+                                f" VALUES ({user.id}, '2026-12-01', 'dinner', {pid}, 120)"))
+        db.session.commit()
+        _migrate_profile_goals_schema()
+        db.session.commit()
+        cols = [r[1] for r in db.session.execute(text("PRAGMA table_info(food_logs)"))]
+        assert "meal_type" not in cols
+        assert float(FoodLog.query.one().portion_grams) == 120
+        db.session.add(FoodLog(user_id=user.id, date=date.today(), product_id=pid, portion_grams=50))
+        db.session.commit()
+        _migrate_profile_goals_schema()  # a second run changes nothing
+
+
+def test_calories_are_counted_from_macros_when_left_empty(app, client, monkeypatch):
+    _no_network(monkeypatch)
+    from app import kcal_from_macros
+    assert kcal_from_macros(20, 10, 30) == 290  # 4·20 + 9·10 + 4·30
+    with app.app_context():
+        create_user("kc@user.test")
+    login(client, "kc@user.test")
+    client.post("/log-food/quick", data={"calories": "", "proteins": "20", "fats": "10", "carbs": "30"})
+    client.post("/log-food/quick", data={"calories": "500", "proteins": "20", "fats": "10", "carbs": "30"})
+    client.post("/products/new", data={"name": "Granola", "calories_per_100g": "", "proteins": "10",
+                                    "fats": "20", "carbs": "60"})
+    with app.app_context():
+        assert [round(log.calories) for log in FoodLog.query.order_by(FoodLog.id)] == [290, 500]  # typed wins
+        assert float(Product.query.filter_by(name="Granola").one().calories_per_100g) == 460
+    page = client.get("/log-food").get_data(as_text=True)
+    assert page.count("data-kcal-form") == 2 and page.count("data-kcal-hint") == 2
+
+
+def test_profile_page_has_no_formulas_and_a_profile_tab(app, client):
+    with app.app_context():
+        create_user("pr@user.test")
+    login(client, "pr@user.test")
+    html = client.get("/profile").get_data(as_text=True)
+    assert "BMR" not in html and "TDEE" not in html and "adapt to this goal" not in html
+    assert re.search(r"</span>\s*Profile\s*</a>", html) and not re.search(r"</span>\s*Me\s*</a>", html)
+    assert "Account" in html and "data-large-title" not in html

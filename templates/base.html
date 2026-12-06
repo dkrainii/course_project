@@ -137,7 +137,7 @@
       {'key': 'today', 'label': _('Today'), 'icon': 'home', 'href': url_for('dashboard'), 'active': endpoint == 'dashboard'},
       {'key': 'insights', 'label': _('Insights'), 'icon': 'chart', 'href': url_for('dashboard') ~ '#insights', 'active': false},
       {'key': 'coach', 'label': _('Coach'), 'icon': 'chat', 'href': url_for('dashboard') ~ '#coach', 'active': false, 'badge': coach_count},
-      {'key': 'me', 'label': _('Me'), 'icon': 'user', 'href': url_for('profile_page'), 'active': endpoint == 'profile_page'},
+      {'key': 'me', 'label': _('Profile'), 'icon': 'user', 'href': url_for('profile_page'), 'active': endpoint == 'profile_page'},
     ] %}
   {% endif %}
 {% endif %}
@@ -273,9 +273,6 @@
         {% endif %}
         {% block content %}{% endblock %}
       </div>
-      <footer class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 pt-4 text-xs text-fg-subtle hidden lg:block">
-        {{ _('Kolos · personal nutrition & training') }}
-      </footer>
     </main>
 
     {# ---------- Mobile tab bar (hidden on presented screens) ---------- #}
@@ -425,7 +422,6 @@
     </main>
     <footer class="py-6 flex flex-col items-center gap-3 text-xs text-fg-subtle">
       <div class="w-56">{{ ui.language_switch(current_lang, languages, request.full_path if request.query_string else request.path) }}</div>
-      <p>{{ _('Kolos · personal nutrition & training') }}</p>
     </footer>
   </div>
   {% endif %}

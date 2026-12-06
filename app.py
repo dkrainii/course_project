@@ -105,7 +105,6 @@ logger = logging.getLogger(__name__)
 csrf = CSRFProtect()
 babel = Babel()
 
-MEAL_TYPES = ("breakfast", "lunch", "dinner", "snack")
 
 
 def _set_sqlite_pragmas(dbapi_connection, _connection_record):
@@ -314,14 +313,16 @@ def recent_products_for(user_id: int, limit: int = 12) -> list[tuple[Product, fl
     return [(log.product, float(log.portion_grams)) for log in logs if log.product.source != SOURCE_QUICK][:limit]
 
 
-def meal_counts_for_day(user_id: int, day: date) -> dict[str, dict]:
-    """{meal_type: {"count", "kcal"}} for one day — used to offer copying a previous day."""
-    out: dict[str, dict] = {}
-    for log in food_logs_for_day(user_id, day):
-        item = out.setdefault(log.meal_type, {"count": 0, "kcal": 0.0})
-        item["count"] += 1
-        item["kcal"] += log.calories
-    return out
+def kcal_from_macros(proteins: float, fats: float, carbs: float) -> float:
+    """Energy by the Atwater factors (4 / 9 / 4 kcal per gram) — what the forms suggest."""
+    return round(4 * proteins + 9 * fats + 4 * carbs)
+
+
+def day_log_summary(user_id: int, day: date) -> dict | None:
+    """{"count", "kcal", "names"} of one day's entries, or None — used to offer copying a previous day."""
+    logs = food_logs_for_day(user_id, day)
+    names = list(dict.fromkeys(log.product.local_name for log in logs))  # unique, in log order
+    return {"count": len(logs), "kcal": sum(log.calories for log in logs), "names": names} if logs else None
 
 
 def water_state(user_id: int, day: date, profile: Profile | None) -> dict:
@@ -769,6 +770,11 @@ def _migrate_profile_goals_schema() -> None:
         if column not in product_cols:
             db.session.execute(text(f"ALTER TABLE products ADD COLUMN {column} NUMERIC(8, 2)"))
 
+    # Entries were once split into breakfast / lunch / dinner / snack; the app no longer has meals.
+    food_log_cols = {row[1] for row in db.session.execute(text("PRAGMA table_info(food_logs)")).fetchall()}
+    if "meal_type" in food_log_cols:
+        db.session.execute(text("ALTER TABLE food_logs DROP COLUMN meal_type"))
+
     tables = {
         row[0]
         for row in db.session.execute(
@@ -1151,7 +1157,7 @@ def register_routes(app: Flask) -> None:
             chart_macros_json=json.dumps(chart_macros),
             chart_calories_json=json.dumps(trend),
             diet_quality=diet_quality,
-            copy_from_meals=meal_counts_for_day(current_user.id, selected_date - timedelta(days=1)),
+            copy_from_day=day_log_summary(current_user.id, selected_date - timedelta(days=1)),
             water=water_state(current_user.id, selected_date, profile),
             streak=logging_streak(current_user.id, today),
             weight_log=weight_summary(current_user.id),
@@ -1426,7 +1432,7 @@ def register_routes(app: Flask) -> None:
             "catalogue": [product_payload(p, favorite_ids) for p in local_catalogue],
             "preselected": product_payload(preselected, favorite_ids, preselect_grams) if preselected else None,
             "copy_from_date": selected_date - timedelta(days=1),
-            "copy_from_meals": meal_counts_for_day(uid, selected_date - timedelta(days=1)),
+            "copy_from_day": day_log_summary(uid, selected_date - timedelta(days=1)),
             "photo_ready": photo_model_ready(),
         }
 
@@ -1440,15 +1446,12 @@ def register_routes(app: Flask) -> None:
         if request.method == "POST":
             product_id = request.form.get("product_id", "").strip()
             portion_val = parse_number(request.form.get("portion_grams"), 0, 5000)
-            meal_type = request.form.get("meal_type", "lunch")
 
             error = None
             if request.form.get("date") and parse_date_strict(request.form.get("date")) is None:
                 error = _("Invalid date.")
             elif portion_val is None or portion_val <= 0:
                 error = _("Enter a valid portion in grams.")
-            elif meal_type not in MEAL_TYPES:
-                error = _("Choose a valid meal type.")
             product = db.session.get(Product, int(product_id)) if product_id.isdigit() else None
             if product and not product.is_visible_to(current_user.id):
                 product = None  # another user's private food
@@ -1462,7 +1465,6 @@ def register_routes(app: Flask) -> None:
             entry = FoodLog(
                 user_id=current_user.id,
                 date=selected_date,
-                meal_type=meal_type,
                 product_id=product.id,
                 portion_grams=portion_val,
             )
@@ -1474,7 +1476,7 @@ def register_routes(app: Flask) -> None:
                 flash(_("Could not save the entry. Please try again."), "error")
             return redirect(url_for("log_food", date=selected_date.isoformat()))
 
-        # ?product=<id>&grams=<g>&meal=<type> pre-fills the form (used by coach suggestions).
+        # ?product=<id>&grams=<g> pre-fills the form (used by coach suggestions).
         preselect = request.args.get("product", "")
         return render_template(
             "log_food.html",
@@ -1570,8 +1572,11 @@ def register_routes(app: Flask) -> None:
         back = url_for("log_food", date=selected.isoformat())
         name = request.form.get("name", "").strip()[:255]
         brand = request.form.get("brand", "").strip()[:255] or None
-        kcal = parse_number(request.form.get("calories_per_100g"), 0, 950)
         macros = [parse_number(request.form.get(f) or "0", 0, 100) for f in ("proteins", "fats", "carbs")]
+        raw_kcal = request.form.get("calories_per_100g", "").strip()
+        if not raw_kcal and None not in macros and any(macros):
+            raw_kcal = str(kcal_from_macros(*macros))  # left empty: counted from the macros
+        kcal = parse_number(raw_kcal, 0, 950)
         # Optional label fields: empty stays unknown (None), not 0.
         label = {f: parse_number(request.form.get(f, "").strip(), 0, 100) if request.form.get(f, "").strip() else None
                  for f in LABEL_FIELDS}
@@ -1617,14 +1622,13 @@ def register_routes(app: Flask) -> None:
         selected = parse_selected_date(request.form.get("date"))
         next_url = request.form.get("next", "").strip()
         back = next_url if is_safe_local_path(next_url) else url_for("log_food", date=selected.isoformat())
-        kcal = parse_number(request.form.get("calories"), 1, 5000)
-        meal_type = request.form.get("meal_type", "")
         macros = [parse_number(request.form.get(f) or "0", 0, 500) for f in ("proteins", "fats", "carbs")]
+        raw_kcal = request.form.get("calories", "").strip()
+        if not raw_kcal and None not in macros and any(macros):
+            raw_kcal = str(kcal_from_macros(*macros))  # left empty: counted from the macros
+        kcal = parse_number(raw_kcal, 1, 5000)
         if kcal is None:
             flash(_("Enter calories between 1 and 5000."), "error")
-            return redirect(back)
-        if meal_type not in MEAL_TYPES:
-            flash(_("Choose a valid meal type."), "error")
             return redirect(back)
         if any(m is None for m in macros):
             flash(_("Macros must be between 0 and 500 g."), "error")
@@ -1639,11 +1643,11 @@ def register_routes(app: Flask) -> None:
         product.refresh_search_terms()
         db.session.add(product)
         db.session.flush()
-        db.session.add(FoodLog(user_id=current_user.id, date=selected, meal_type=meal_type,
+        db.session.add(FoodLog(user_id=current_user.id, date=selected,
                                product_id=product.id, portion_grams=100))
         try:
             db_commit_with_retry()
-            flash(_("Added %(kcal).0f kcal to %(meal)s.", kcal=kcal, meal=_(meal_type.capitalize()).lower()), "success")
+            flash(_("Added %(kcal).0f kcal.", kcal=kcal), "success")
         except OperationalError:
             flash(_("Could not save the entry. Please try again."), "error")
         return redirect(back)
@@ -1653,32 +1657,23 @@ def register_routes(app: Flask) -> None:
     def copy_meals():
         to_date = parse_selected_date(request.form.get("date"))
         from_date = parse_date_strict(request.form.get("from_date")) or (to_date - timedelta(days=1))
-        meal_type = request.form.get("meal_type", "all")
         next_url = request.form.get("next", "").strip()
         back = next_url if is_safe_local_path(next_url) else url_for("log_food", date=to_date.isoformat())
-        if meal_type != "all" and meal_type not in MEAL_TYPES:
-            flash(_("Choose a valid meal type."), "error")
-            return redirect(back)
         if from_date == to_date:
             flash(_("Pick a different day to copy from."), "error")
             return redirect(back)
 
-        query = FoodLog.query.filter_by(user_id=current_user.id, date=from_date)
-        if meal_type != "all":
-            query = query.filter_by(meal_type=meal_type)
-        source_logs = query.order_by(FoodLog.id).all()
+        source_logs = FoodLog.query.filter_by(user_id=current_user.id, date=from_date).order_by(FoodLog.id).all()
         if not source_logs:
             flash(_("Nothing to copy from that day."), "info")
             return redirect(back)
         for log in source_logs:
-            db.session.add(FoodLog(user_id=current_user.id, date=to_date, meal_type=log.meal_type,
+            db.session.add(FoodLog(user_id=current_user.id, date=to_date,
                                    product_id=log.product_id, portion_grams=log.portion_grams))
         try:
             db_commit_with_retry()
-            what = _("meals") if meal_type == "all" else _(meal_type.capitalize()).lower()
-            flash(ngettext("Copied %(num)d item (%(what)s) from %(day)s.",
-                           "Copied %(num)d items (%(what)s) from %(day)s.",
-                           len(source_logs), what=what, day=format_date(from_date, "d MMM")), "success")
+            flash(ngettext("Copied %(num)d item from %(day)s.", "Copied %(num)d items from %(day)s.",
+                           len(source_logs), day=format_date(from_date, "d MMM")), "success")
         except OperationalError:
             flash(_("Could not copy. Please try again."), "error")
         return redirect(back)
@@ -1955,7 +1950,7 @@ def register_routes(app: Flask) -> None:
                     ProductMicronutrient.micronutrient
                 )
             )
-            .order_by(FoodLog.meal_type, FoodLog.id)
+            .order_by(FoodLog.id)
             .all()
         )
         summary = daily_nutrition_summary(client.id, today)

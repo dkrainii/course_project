@@ -146,9 +146,12 @@ button:not(:disabled), a[href], [role="button"], label[for] { cursor: pointer; }
   touch-action: pan-y;
 }
 .swipe-row.is-dragging .swipe-content { transition: none; }
-.swipe-row.is-open .swipe-content,
-.swipe-row:focus-within .swipe-content { transform: translateX(-88px); }
-@media (hover: hover) { .swipe-row .swipe-actions { display: none; } }
+.swipe-row.is-open .swipe-content { transform: translateX(-88px); }
+/* Mouse devices (a touch-screen laptop too) delete with the trash button: no swipe, no shift. */
+@media (hover: hover) {
+  .swipe-row .swipe-actions { display: none; }
+  .swipe-row .swipe-content { transform: none !important; }
+}
 
 /* ---------- Segmented control ---------- */
 [data-segment-panel][hidden] { display: none; }

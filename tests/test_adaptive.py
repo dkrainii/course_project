@@ -17,7 +17,7 @@ def _seed_history(user_id, days_logged=10, kcal_per_day=2000, start_kg=80.0, end
     today = date.today()
     product = _product_2000()
     for offset in range(1, days_logged + 1):
-        db.session.add(FoodLog(user_id=user_id, date=today - timedelta(days=offset), meal_type="lunch",
+        db.session.add(FoodLog(user_id=user_id, date=today - timedelta(days=offset),
                                product_id=product.id, portion_grams=kcal_per_day / 20))
     db.session.add(WeightLog(user_id=user_id, date=today - timedelta(days=span), weight_kg=start_kg))
     db.session.add(WeightLog(user_id=user_id, date=today, weight_kg=end_kg))
@@ -58,7 +58,7 @@ def test_checkin_ignores_todays_open_log(app):
     with app.app_context():
         uid = create_user("o@user.test").id
         _seed_history(uid)
-        db.session.add(FoodLog(user_id=uid, date=date.today(), meal_type="snack",
+        db.session.add(FoodLog(user_id=uid, date=date.today(),
                                product_id=Product.query.filter_by(name="Test 2000").one().id,
                                portion_grams=5))
         db.session.commit()
@@ -94,7 +94,7 @@ def test_apply_and_reset_adaptive_target(app, client):
     with app.app_context():
         assert _profile(uid).calorie_target_override == 2270
     html = client.get("/dashboard").get_data(as_text=True)
-    assert "Weekly check-in" in html and "Adaptive target from check-in" in html
+    assert "Weekly check-in" in html and "Adaptive target on" in html
 
     client.post("/targets/adaptive", data={"action": "reset"})
     with app.app_context():

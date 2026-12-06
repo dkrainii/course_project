@@ -1,6 +1,6 @@
 /* Log Food screen: product picker (recent / favorites / my foods / search incl. Open Food Facts),
    portion stepper with live macros, barcode scanner, food photo recognition. Posts the unchanged form contract:
-   product_id, meal_type, portion_grams, date. */
+   product_id, portion_grams, date. */
 (function () {
   'use strict';
 
@@ -260,13 +260,6 @@
     }
   });
 
-  /* Pre-select the meal by time of day when logging for today */
-  if (data.isToday) {
-    const h = new Date().getHours();
-    const guess = h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 21 ? 'dinner' : 'snack';
-    document.querySelectorAll(`input[name="meal_type"][value="${guess}"]`).forEach(r => { r.checked = true; });
-  }
-
   /* ---------------------------------------------------------------- barcode scanner */
   const video = document.getElementById('scanVideo');
   const scanStatus = document.getElementById('scanStatus');
@@ -481,12 +474,52 @@
     photoStatus.textContent = '';
   });
 
+  /* ---------------------------------------------------------------- calories from macros
+     Quick add and Create food: calories follow protein / fat / carbs (4 / 9 / 4 kcal per g) while
+     the user has not typed calories; a typed value that disagrees with the macros gets a suggestion. */
+  document.querySelectorAll('form[data-kcal-form]').forEach((form) => {
+    const kcal = form.querySelector('[data-kcal]');
+    const hint = form.querySelector('[data-kcal-hint]');
+    const macro = (name) => parseFloat(form.querySelector(`[data-macro="${name}"]`).value) || 0;
+    const macroInputs = form.querySelectorAll('[data-macro]');
+    const show = (text, action) => {
+      hint.replaceChildren(text);
+      if (action) hint.append(action);
+      hint.hidden = false;
+    };
+    function update() {
+      const any = [...macroInputs].some((i) => parseFloat(i.value) > 0);
+      const calc = Math.round(4 * macro('proteins') + 9 * macro('fats') + 4 * macro('carbs'));
+      const auto = kcal.value === '' || kcal.dataset.auto === '1';
+      hint.hidden = true;
+      if (!any) {
+        if (auto) { kcal.value = ''; kcal.dataset.auto = ''; }
+        return;
+      }
+      if (auto) {
+        kcal.value = calc;
+        kcal.dataset.auto = '1';
+        show(App.t('Counted from protein, fat and carbs.'));
+        return;
+      }
+      const typed = parseFloat(kcal.value) || 0;
+      if (Math.abs(typed - calc) > Math.max(10, calc * 0.1)) {
+        const use = document.createElement('button');
+        use.type = 'button';
+        use.className = 'press min-h-[32px] font-semibold text-primary';
+        use.textContent = App.t('Use {kcal}', { kcal: calc });
+        use.addEventListener('click', () => { kcal.value = calc; kcal.dataset.auto = '1'; update(); kcal.focus(); });
+        show(App.t('Protein, fat and carbs add up to {kcal} kcal.', { kcal: calc }), use);
+      }
+    }
+    kcal.addEventListener('input', () => { kcal.dataset.auto = kcal.value === '' ? '' : '0'; update(); });
+    macroInputs.forEach((i) => i.addEventListener('input', update));
+    form.addEventListener('reset', () => setTimeout(() => { kcal.dataset.auto = ''; update(); }));
+  });
+
   /* ---------------------------------------------------------------- boot */
   const params = new URLSearchParams(location.search);
   if (selected && selected.portion) portion.value = Math.round(selected.portion);
-  const meal = params.get('meal') && document.querySelector(
-    `#logFoodForm input[name="meal_type"][value="${CSS.escape(params.get('meal'))}"]`);
-  if (meal) meal.checked = true;
   refresh();
   if (selected) document.getElementById('portionBlock').scrollIntoView({ block: 'center' });
   if (params.get('scan') === '1') {  // opened from the + sheet

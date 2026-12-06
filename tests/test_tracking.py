@@ -11,7 +11,7 @@ def _user_id(email):
 
 def _log_food(user_id, day):
     product = Product.query.first()
-    db.session.add(FoodLog(user_id=user_id, date=day, meal_type="lunch",
+    db.session.add(FoodLog(user_id=user_id, date=day,
                            product_id=product.id, portion_grams=100))
 
 

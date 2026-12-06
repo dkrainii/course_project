@@ -272,7 +272,9 @@
   function closeSwipeRows(except) {
     $$('.swipe-row.is-open').forEach(r => { if (r !== except) { r.classList.remove('is-open'); r.querySelector('.swipe-content').style.transform = ''; } });
   }
+  const canHover = window.matchMedia('(hover: hover)');
   document.addEventListener('touchstart', (e) => {
+    if (canHover.matches) return;  // the trash button deletes there (CSS hides the swipe actions)
     const content = e.target.closest('.swipe-content');
     if (!content) { if (!e.target.closest('.swipe-actions')) closeSwipeRows(); return; }
     const row = content.closest('.swipe-row');

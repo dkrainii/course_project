@@ -30,7 +30,7 @@ def _product(name, kcal=100, grade=None, source=None, **kw):
 
 
 def _log(uid, product, grams, day=None):
-    db.session.add(FoodLog(user_id=uid, date=day or date.today(), meal_type="lunch",
+    db.session.add(FoodLog(user_id=uid, date=day or date.today(),
                            product_id=product.id, portion_grams=grams))
 
 

@@ -44,7 +44,6 @@ MAX_DAYS = 28
 CHAT_HISTORY = 20        # earlier chat turns sent back to the model
 CHAT_MAX_CHARS = 1000
 CHAT_DAILY_LIMIT = 40    # athlete messages per day, to stay inside the free provider quota
-MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"]
 GRADES = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D", "F"]
 
 PERSONA = (f"Your name is {COACH_NAME_UK} ({COACH_NAME}), the AI nutrition coach inside {APP_NAME}, a "
@@ -125,7 +124,6 @@ REPORT_SCHEMA = _obj({
         "description": "2-3 dishes built from catalogue products.",
         "items": _obj({
             "name": {"type": "string"},
-            "meal_type": {"type": "string", "enum": MEAL_TYPES},
             "why": {"type": "string"},
             "ingredients": {
                 "type": "array",
@@ -152,13 +150,13 @@ TOOL_DEFINITIONS = [
     {
         "name": "get_daily_totals",
         "description": "Per-day totals for the last N days: calories, protein, fat, carbs, number of "
-                       "entries per meal type and water. Days without any food entry are listed with "
+                       "entries and water. Days without any food entry are listed with "
                        "logged=false. Also returns the daily targets for comparison.",
         "input_schema": _obj({"days": _DAYS}),
     },
     {
         "name": "get_food_log",
-        "description": "Every food entry for the last N days (date, meal, product, grams, calories, "
+        "description": "Every food entry for the last N days (date, product, grams, calories, "
                        "macros). Use it to find eating patterns and the foods the athlete relies on.",
         "input_schema": _obj({"days": _DAYS}),
     },
@@ -321,12 +319,12 @@ class CoachTools:
         by_day: dict[date, dict[str, Any]] = {}
         for log in self._logs(days):
             d = by_day.setdefault(log.date, {"calories": 0.0, "protein_g": 0.0, "fat_g": 0.0, "carbs_g": 0.0,
-                                             "entries_by_meal": {}})
+                                             "entries": 0})
             d["calories"] += log.calories
             d["protein_g"] += log.proteins_g
             d["fat_g"] += log.fats_g
             d["carbs_g"] += log.carbs_g
-            d["entries_by_meal"][log.meal_type] = d["entries_by_meal"].get(log.meal_type, 0) + 1
+            d["entries"] += 1
 
         water = dict(
             db.session.query(WaterLog.date, db.func.sum(WaterLog.amount_ml))
@@ -358,7 +356,6 @@ class CoachTools:
         entries = [
             {
                 "date": log.date.isoformat(),
-                "meal": log.meal_type,
                 "product_id": log.product_id,
                 "product": log.product.name_in(self.lang),
                 "grams": _num(log.portion_grams, 0),
@@ -528,7 +525,6 @@ def _clean_report(raw: dict[str, Any], user_id: int, lang: str = DEFAULT_LANGUAG
         if _text(dish.get("name")) and ingredients:
             dishes.append({
                 "name": _text(dish.get("name")),
-                "meal_type": dish.get("meal_type") if dish.get("meal_type") in MEAL_TYPES else "snack",
                 "why": _text(dish.get("why")),
                 "ingredients": ingredients,
                 **{k: round(v) if k == "kcal" else round(v, 1) for k, v in totals.items()},

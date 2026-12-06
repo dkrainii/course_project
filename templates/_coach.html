@@ -1,6 +1,6 @@
 {#- AI coach report (CoachReport.data). Usage:
     {% import '_coach.html' as coach %}{{ coach.report_body(report, day_iso, can_log=true) }}
-    can_log adds "Log" links that open Log Food with the product, portion and meal pre-filled. -#}
+    can_log adds "Log" links that open Log Food with the product and portion pre-filled. -#}
 {% import '_ui.html' as ui %}
 
 
@@ -121,10 +121,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6">
       {% for dish in d.dishes %}
       <article class="{{ ui.card }} p-5 sm:p-6">
-        <div class="flex items-start justify-between gap-3">
-          <h4 class="text-[17px] font-semibold leading-snug">{{ dish.name }}</h4>
-          <span class="shrink-0 {{ ui.badge }} {{ ui.meal_styles.get(dish.meal_type, ui.meal_default) }}">{{ _(dish.meal_type|capitalize) }}</span>
-        </div>
+        <h4 class="text-[17px] font-semibold leading-snug">{{ dish.name }}</h4>
         {% if dish.kcal %}
         <p class="mt-1 text-[13px] tabular-nums text-fg-muted">{{ _('%(n)s kcal', n=dish.kcal) }} · {{ _('P %(p)s · F %(f)s · C %(c)s g', p=dish.protein_g, f=dish.fat_g, c=dish.carbs_g) }}</p>
         {% endif %}

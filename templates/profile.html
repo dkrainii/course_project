@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% import '_ui.html' as ui %}
-{% set page_title = _('Me') %}
 {% block title %}{{ _('Profile — Kolos') }}{% endblock %}
 
 {% block content %}
@@ -8,22 +7,46 @@
 {% set row_label = 'flex-1 text-[17px] sm:text-[15px]' %}
 {% set row_input = 'w-24 bg-transparent text-right text-[17px] sm:text-[15px] font-medium tabular-nums text-fg placeholder:text-fg-subtle outline-none' %}
 
-<div class="max-w-2xl lg:max-w-5xl">
+<div class="max-w-2xl lg:max-w-5xl space-y-6">
+  {{ ui.confirm_email_banner(current_user) }}
+
+  {# ---------- Identity ---------- #}
+  <section class="{{ ui.card }} p-4 flex items-center gap-4">
+    <span class="inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-700 text-2xl font-semibold uppercase text-white">{{ current_user.email[:1] }}</span>
+    <div class="min-w-0">
+      <p class="truncate text-[17px] font-semibold" title="{{ current_user.email }}">{{ current_user.email }}</p>
+      <p class="text-sm text-fg-muted">
+        {{ _('Trainer') if current_user.role == 'trainer' else _('Athlete') }}{% if targets %} · {{ _(targets.goal_label) }}{% endif %}
+      </p>
+    </div>
+  </section>
+
+  {# Two columns of about the same height: targets, trainer and app settings | body and goal #}
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-start">
-
     <div class="space-y-6">
-      {{ ui.confirm_email_banner(current_user) }}
-
-      {# ---------- Identity ---------- #}
-      <section class="{{ ui.card }} p-5 flex items-center gap-4">
-        <span class="inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-700 text-2xl font-semibold uppercase text-white">{{ current_user.email[:1] }}</span>
-        <div class="min-w-0">
-          <p class="truncate text-[17px] font-semibold" title="{{ current_user.email }}">{{ current_user.email }}</p>
-          <p class="text-sm text-fg-muted">
-            <span class="capitalize">{{ current_user.role }}</span>{% if targets %} · {{ targets.goal_label }}{% endif %}
-          </p>
+      {# ---------- Targets ---------- #}
+      {% if targets %}
+      <section aria-labelledby="targets-heading">
+        <h2 id="targets-heading" class="{{ ui.section_title }}">{{ _('Daily targets') }}</h2>
+        <div class="{{ ui.list }}">
+          <div class="{{ row }}">
+            <span class="h-2.5 w-2.5 rounded-full bg-kcal" aria-hidden="true"></span>
+            <span class="{{ row_label }}">{{ _('Calories') }}</span>
+            <strong class="text-[17px] sm:text-[15px] font-semibold tabular-nums">{{ targets.calories }} <span class="font-normal text-fg-muted">{{ _('kcal') }}</span></strong>
+          </div>
+          {% for name, value, dot in [(_('Protein'), targets.proteins, 'bg-protein'), (_('Fat'), targets.fats, 'bg-fat'), (_('Carbs'), targets.carbs, 'bg-carbs')] %}
+          <div class="{{ row }}">
+            <span class="h-2.5 w-2.5 rounded-full {{ dot }}" aria-hidden="true"></span>
+            <span class="{{ row_label }}">{{ name }}</span>
+            <span class="text-[17px] sm:text-[15px] tabular-nums text-fg-muted">{{ _('%(n)s g', n=value) }}</span>
+          </div>
+          {% endfor %}
         </div>
+        {% if targets.is_adaptive %}
+        <p class="mt-2 px-4 text-[13px] text-fg-muted">{{ _('Adaptive target from your weekly check-in (calculated: %(n)s kcal).', n=targets.calculated_calories) }} <a href="{{ url_for('dashboard') }}#insights" class="font-semibold text-primary">{{ _('Review') }}</a></p>
+        {% endif %}
       </section>
+      {% endif %}
 
       {# ---------- Trainer ---------- #}
       <section aria-labelledby="trainer-heading" id="trainer">
@@ -59,33 +82,19 @@
           {% endif %}
         </div>
       </section>
-
-      {# ---------- Targets ---------- #}
-      {% if targets %}
-      <section aria-labelledby="targets-heading">
-        <h2 id="targets-heading" class="{{ ui.section_title }}">{{ _('Daily targets') }}</h2>
-        <div class="{{ ui.list }}">
-          <div class="{{ row }}">
-            <span class="h-2.5 w-2.5 rounded-full bg-kcal" aria-hidden="true"></span>
-            <span class="{{ row_label }}">{{ _('Calories') }}</span>
-            <strong class="text-[17px] sm:text-[15px] font-semibold tabular-nums">{{ targets.calories }} <span class="font-normal text-fg-muted">{{ _('kcal') }}</span></strong>
-          </div>
-          {% for name, value, dot in [(_('Protein'), targets.proteins, 'bg-protein'), (_('Fat'), targets.fats, 'bg-fat'), (_('Carbs'), targets.carbs, 'bg-carbs')] %}
-          <div class="{{ row }}">
-            <span class="h-2.5 w-2.5 rounded-full {{ dot }}" aria-hidden="true"></span>
-            <span class="{{ row_label }}">{{ name }}</span>
-            <span class="text-[17px] sm:text-[15px] tabular-nums text-fg-muted">{{ _('%(n)s g', n=value) }}</span>
-          </div>
-          {% endfor %}
-        </div>
-        {% if targets.is_adaptive %}
-        <p class="mt-2 px-4 text-[13px] text-fg-muted">{{ _('Adaptive target from your weekly check-in (calculated: %(n)s kcal).', n=targets.calculated_calories) }} <a href="{{ url_for('dashboard') }}#insights" class="font-semibold text-primary">{{ _('Review') }}</a></p>
-        {% else %}
-        <p class="mt-2 px-4 text-[13px] text-fg-muted">{{ _('BMR %(bmr)s · TDEE %(tdee)s kcal · recalculated when you save.', bmr=targets.bmr, tdee=targets.tdee) }}</p>
-        {% endif %}
+      {# ---------- App ---------- #}
+      <section aria-labelledby="app-heading">
+        <h2 id="app-heading" class="{{ ui.section_title }}">{{ _('Appearance') }}</h2>
+        <div class="{{ ui.card }} p-3">{{ ui.theme_switch() }}</div>
       </section>
-      {% endif %}
+      <section aria-labelledby="lang-heading">
+        <h2 id="lang-heading" class="{{ ui.section_title }}">{{ _('Language') }}</h2>
+        <div class="{{ ui.card }} p-3">{{ ui.language_switch(current_lang, languages, request.full_path if request.query_string else request.path) }}</div>
+        <p class="mt-2 px-4 text-[13px] text-fg-muted">{{ _('%(coach)s answers in this language too.', coach=coach_name) }}</p>
+      </section>
+    </div>
 
+    <div class="space-y-6">
       {# ---------- Details (read-only) ---------- #}
       <section aria-labelledby="details-heading">
         <h2 id="details-heading" class="{{ ui.section_title }}">{{ _('Details') }}</h2>
@@ -98,9 +107,6 @@
           {% endfor %}
         </dl>
       </section>
-    </div>
-
-    <div class="space-y-6">
       {# ---------- Editable form (method=post, no action — unchanged) ---------- #}
       <form method="post" class="space-y-6">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -156,38 +162,29 @@
               <span class="text-fg-muted">{{ _('kg') }}</span>
             </label>
           </div>
-          <p class="mt-2 px-4 text-[13px] text-fg-muted">{{ _('Calorie and macro targets adapt to this goal.') }}</p>
         </section>
 
         <div class="action-bar">
           <button type="submit" class="{{ ui.btn_primary }} w-full !h-14 !text-[17px] !rounded-2xl">{{ _('Save changes') }}</button>
         </div>
       </form>
-
-      {# ---------- App ---------- #}
-      <section aria-labelledby="app-heading">
-        <h2 id="app-heading" class="{{ ui.section_title }}">{{ _('Appearance') }}</h2>
-        <div class="{{ ui.card }} p-3">{{ ui.theme_switch() }}</div>
-      </section>
-
-      <section aria-labelledby="lang-heading">
-        <h2 id="lang-heading" class="{{ ui.section_title }}">{{ _('Language') }}</h2>
-        <div class="{{ ui.card }} p-3">{{ ui.language_switch(current_lang, languages, request.full_path if request.query_string else request.path) }}</div>
-        <p class="mt-2 px-4 text-[13px] text-fg-muted">{{ _('%(coach)s answers in this language too.', coach=coach_name) }}</p>
-      </section>
-
-      <div class="{{ ui.list }}">
-        <a href="{{ url_for('change_password') }}" class="press {{ row }}">
-          <span class="{{ row_label }}">{{ _('Change password') }}</span>
-          <svg class="w-4 h-4 shrink-0 text-fg-subtle" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg>
-        </a>
-        <button type="button" data-install data-install-action hidden class="press w-full {{ row }} text-left">
-          <span class="{{ row_label }} text-primary">{{ _('Install app') }}</span>
-        </button>
-        <a href="{{ url_for('logout') }}" class="press {{ row }} justify-center text-[17px] sm:text-[15px] font-medium text-red-600 dark:text-red-400">{{ _('Sign out') }}</a>
-      </div>
     </div>
   </div>
+
+
+  <section aria-labelledby="account-heading">
+    <h2 id="account-heading" class="{{ ui.section_title }}">{{ _('Account') }}</h2>
+    <div class="{{ ui.list }}">
+      <a href="{{ url_for('change_password') }}" class="press {{ row }}">
+        <span class="{{ row_label }}">{{ _('Change password') }}</span>
+        <svg class="w-4 h-4 shrink-0 text-fg-subtle" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg>
+      </a>
+      <button type="button" data-install data-install-action hidden class="press w-full {{ row }} text-left">
+        <span class="{{ row_label }} text-primary">{{ _('Install app') }}</span>
+      </button>
+      <a href="{{ url_for('logout') }}" class="press {{ row }} justify-center text-[17px] sm:text-[15px] font-medium text-red-600 dark:text-red-400">{{ _('Sign out') }}</a>
+    </div>
+  </section>
 </div>
 {% if not trainer %}
 <div id="trainerScanSheet" class="sheet" hidden aria-hidden="true">

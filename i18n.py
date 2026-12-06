@@ -31,9 +31,8 @@ def N_(text: str) -> str:
     return text
 
 
-# Values the templates show via _(value): meal types, goals, activity levels, sexes.
+# Values the templates show via _(value): goals, activity levels, sexes.
 DYNAMIC_LABELS = [
-    N_("Breakfast"), N_("Lunch"), N_("Dinner"), N_("Snack"), N_("Other"),
     N_("Weight loss"), N_("Maintenance"), N_("Muscle gain"),
     N_("Sedentary"), N_("Moderate"), N_("Active"),
     N_("Male"), N_("Female"),
@@ -69,6 +68,9 @@ JS_STRINGS = [
     N_("Nothing found. Try another name, scan the barcode, or create the food."),
     N_("Online search is unavailable right now."),
     N_("Choose a food first."),
+    N_("Counted from protein, fat and carbs."),
+    N_("Protein, fat and carbs add up to {kcal} kcal."),
+    N_("Use {kcal}"),
     N_("Looking up {code}…"),
     N_("Found: {name}"),
     N_("Barcode {code}"),

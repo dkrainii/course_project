@@ -341,9 +341,6 @@ msgstr "Неправильна дата."
 msgid "Enter a valid portion in grams."
 msgstr "Введіть правильну порцію в грамах."
 
-msgid "Choose a valid meal type."
-msgstr "Виберіть прийом їжі."
-
 msgid "Please select a product."
 msgstr "Виберіть продукт."
 
@@ -407,8 +404,8 @@ msgid "Macros must be between 0 and 500 g."
 msgstr "БЖВ мають бути від 0 до 500 г."
 
 #, python-format
-msgid "Added %(kcal).0f kcal to %(meal)s."
-msgstr "Додано %(kcal).0f ккал до прийому «%(meal)s»."
+msgid "Added %(kcal).0f kcal."
+msgstr "Додано %(kcal).0f ккал."
 
 msgid "Pick a different day to copy from."
 msgstr "Виберіть інший день для копіювання."
@@ -416,15 +413,12 @@ msgstr "Виберіть інший день для копіювання."
 msgid "Nothing to copy from that day."
 msgstr "За той день нема чого копіювати."
 
-msgid "meals"
-msgstr "прийоми їжі"
-
 #, python-format
-msgid "Copied %(num)d item (%(what)s) from %(day)s."
-msgid_plural "Copied %(num)d items (%(what)s) from %(day)s."
-msgstr[0] "Скопійовано %(num)d запис (%(what)s) за %(day)s."
-msgstr[1] "Скопійовано %(num)d записи (%(what)s) за %(day)s."
-msgstr[2] "Скопійовано %(num)d записів (%(what)s) за %(day)s."
+msgid "Copied %(num)d item from %(day)s."
+msgid_plural "Copied %(num)d items from %(day)s."
+msgstr[0] "Скопійовано %(num)d запис за %(day)s."
+msgstr[1] "Скопійовано %(num)d записи за %(day)s."
+msgstr[2] "Скопійовано %(num)d записів за %(day)s."
 
 msgid "Could not copy. Please try again."
 msgstr "Не вдалося скопіювати. Спробуйте ще раз."
@@ -539,21 +533,6 @@ msgstr "Зернятко"
 #, python-format
 msgid "You've reached today's limit of %(n)d messages. Try again tomorrow."
 msgstr "Ви досягли денного ліміту в %(n)d повідомлень. Спробуйте завтра."
-
-msgid "Breakfast"
-msgstr "Сніданок"
-
-msgid "Lunch"
-msgstr "Обід"
-
-msgid "Dinner"
-msgstr "Вечеря"
-
-msgid "Snack"
-msgstr "Перекус"
-
-msgid "Other"
-msgstr "Інше"
 
 msgid "Weight loss"
 msgstr "Схуднення"
@@ -798,8 +777,8 @@ msgid "Nutri-Score %(g)s"
 msgstr "Nutri-Score %(g)s"
 
 #, python-format
-msgid "Delete “%(name)s” from %(meal)s?"
-msgstr "Видалити «%(name)s» з прийому «%(meal)s»?"
+msgid "Delete “%(name)s”?"
+msgstr "Видалити «%(name)s»?"
 
 msgid "Delete entry"
 msgstr "Видалити запис"
@@ -852,9 +831,6 @@ msgstr "Аналітика"
 msgid "Coach"
 msgstr "Коуч"
 
-msgid "Me"
-msgstr "Я"
-
 msgid "Skip to content"
 msgstr "Перейти до вмісту"
 
@@ -881,9 +857,6 @@ msgstr "Назад"
 
 msgid "Account"
 msgstr "Акаунт"
-
-msgid "Kolos · personal nutrition & training"
-msgstr "Kolos · персональне харчування й тренування"
 
 msgid "Profile & settings"
 msgstr "Профіль і налаштування"
@@ -1054,13 +1027,6 @@ msgstr[0] "%(num)d день поспіль"
 msgstr[1] "%(num)d дні поспіль"
 msgstr[2] "%(num)d днів поспіль"
 
-msgid "Adaptive target from check-in"
-msgstr "Адаптивна ціль із чекіну"
-
-#, python-format
-msgid "BMR %(bmr)s · TDEE %(tdee)s"
-msgstr "BMR %(bmr)s · TDEE %(tdee)s"
-
 msgid "Complete your profile to unlock targets"
 msgstr "Заповніть профіль, щоб отримати цілі"
 
@@ -1084,14 +1050,6 @@ msgstr "з %(n)s ккал"
 
 msgid "kcal eaten"
 msgstr "ккал з'їдено"
-
-#, python-format
-msgid "%(n).0f over"
-msgstr "+%(n).0f понад ціль"
-
-#, python-format
-msgid "%(n).0f left"
-msgstr "лишилось %(n).0f"
 
 msgid "g"
 msgstr "г"
@@ -1155,14 +1113,8 @@ msgstr "Останнє зважування сьогодні"
 msgid "Last weigh-in %(day)s"
 msgstr "Останнє зважування %(day)s"
 
-msgid "From your profile · log weigh-ins to track the trend"
-msgstr "З профілю · записуйте зважування, щоб бачити динаміку"
-
 msgid "Log your first weigh-in to track the trend"
 msgstr "Запишіть перше зважування, щоб бачити динаміку"
-
-msgid "Meals"
-msgstr "Прийоми їжі"
 
 #, python-format
 msgid "%(n).0f kcal"
@@ -1325,21 +1277,8 @@ msgstr "без оцінки"
 msgid "Calories by Nutri-Score per day"
 msgstr "Калорії за Nutri-Score по днях"
 
-#, python-format
-msgid "Grades come from Open Food Facts; %(n)s%% of your calories have one."
-msgstr "Оцінки беруться з Open Food Facts; оцінку мають %(n)s%% ваших калорій."
-
-msgid "Grades with a dashed outline are predicted by the Kolos model."
-msgstr "Оцінки з пунктирною рамкою передбачила модель Kolos."
-
-msgid "The Kolos model will rate the other foods once it is trained."
-msgstr "Решту продуктів оцінить модель Kolos, щойно її буде навчено."
-
 msgid "Log food to see how healthy your week was."
 msgstr "Записуйте їжу, щоб побачити, наскільки корисним був ваш тиждень."
-
-msgid "Body"
-msgstr "Тіло"
 
 msgid "Gender"
 msgstr "Стать"
@@ -1477,9 +1416,6 @@ msgstr "Швидке додавання"
 msgid "Create food"
 msgstr "Створити продукт"
 
-msgid "Meal"
-msgstr "Прийом їжі"
-
 msgid "Change"
 msgstr "Змінити"
 
@@ -1542,18 +1478,11 @@ msgid "Nothing logged for this day yet."
 msgstr "За цей день ще нічого не записано."
 
 #, python-format
-msgid "Copy from %(day)s"
-msgstr "Скопіювати з дня: %(day)s"
-
-#, python-format
 msgid "%(num)d item"
 msgid_plural "%(num)d items"
 msgstr[0] "%(num)d запис"
 msgstr[1] "%(num)d записи"
 msgstr[2] "%(num)d записів"
-
-msgid "Copy"
-msgstr "Скопіювати"
 
 msgid "Kolos is still learning dishes"
 msgstr "Kolos ще вчиться розпізнавати страви"
@@ -1650,9 +1579,6 @@ msgstr "Зберегти в «Мої продукти»"
 
 msgid "Sign In — Kolos"
 msgstr "Вхід — Kolos"
-
-msgid "630 left"
-msgstr "лишилось 630"
 
 msgid "Eat smarter."
 msgstr "Їж розумніше."
@@ -1795,10 +1721,6 @@ msgstr "Адаптивна ціль із щотижневого чекіну (р
 msgid "Review"
 msgstr "Переглянути"
 
-#, python-format
-msgid "BMR %(bmr)s · TDEE %(tdee)s kcal · recalculated when you save."
-msgstr "BMR %(bmr)s · TDEE %(tdee)s ккал · перераховується під час збереження."
-
 msgid "Details"
 msgstr "Дані"
 
@@ -1836,9 +1758,6 @@ msgstr "Набрати"
 
 msgid "Target weight"
 msgstr "Цільова вага"
-
-msgid "Calorie and macro targets adapt to this goal."
-msgstr "Цілі калорій і БЖВ підлаштовуються під цю мету."
 
 msgid "Save changes"
 msgstr "Зберегти зміни"
@@ -2124,3 +2043,32 @@ msgstr "Видалити спортсмена"
 #~ msgid "Forgot your password? Ask the administrator for a temporary one and change it here."
 #~ msgstr "Забули пароль? Попросіть адміністратора про тимчасовий і змініть його тут."
 
+msgid "Counted from protein, fat and carbs."
+msgstr "Пораховано з білків, жирів і вуглеводів."
+
+msgid "Protein, fat and carbs add up to {kcal} kcal."
+msgstr "За білками, жирами й вуглеводами виходить {kcal} ккал."
+
+msgid "Use {kcal}"
+msgstr "Підставити {kcal}"
+
+msgid "Profile"
+msgstr "Профіль"
+
+msgid "Repeat yesterday"
+msgstr "Повторити вчорашню їжу"
+
+#, python-format
+msgid "Repeat %(day)s"
+msgstr "Повторити їжу за %(day)s"
+
+#, python-format
+msgid "and %(n)s more"
+msgstr "і ще %(n)s"
+
+msgid "Add to today"
+msgstr "Додати на сьогодні"
+
+#, python-format
+msgid "Add to %(day)s"
+msgstr "Додати на %(day)s"

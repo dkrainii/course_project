@@ -5,10 +5,7 @@
 {#- Decorative product preview — mirrors the dashboard nutrition widget -#}
 {% macro preview() -%}
 <div class="relative rounded-3xl bg-white/[0.06] ring-1 ring-white/10 backdrop-blur p-5 text-white" aria-hidden="true">
-  <div class="flex items-center justify-between mb-4">
-    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">{{ _('Today') }}</p>
-    <span class="rounded-full bg-orange-500/15 px-2 py-0.5 text-[11px] font-semibold text-orange-300">{{ _('630 left') }}</span>
-  </div>
+  <p class="mb-4 text-xs font-semibold uppercase tracking-wider text-slate-400">{{ _('Today') }}</p>
   <div class="flex items-center gap-5">
     <div class="relative h-24 w-24 shrink-0">
       <svg viewBox="0 0 120 120" class="h-full w-full -rotate-90">

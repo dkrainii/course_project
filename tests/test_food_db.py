@@ -236,7 +236,7 @@ def test_private_foods_are_invisible_and_unloggable_for_others(app, client, monk
 
     login(client, "other@user.test")
     assert "Grandma" not in client.get("/log-food").get_data(as_text=True)
-    resp = client.post("/log-food", data={"product_id": food_id, "portion_grams": 100, "meal_type": "lunch"})
+    resp = client.post("/log-food", data={"product_id": food_id, "portion_grams": 100})
     assert resp.status_code == 400
     with app.app_context():
         assert FoodLog.query.count() == 0
@@ -440,7 +440,7 @@ def test_retired_builtin_foods_are_removed_unless_logged(app):
         mine = Product(name="Caesar salad", calories_per_100g=190, source=SOURCE_USER, created_by_id=user.id)
         db.session.add_all([kept, gone, mine])
         db.session.flush()
-        db.session.add(FoodLog(user_id=user.id, meal_type="lunch", product_id=kept.id, portion_grams=300))
+        db.session.add(FoodLog(user_id=user.id, product_id=kept.id, portion_grams=300))
         db.session.commit()
 
         _seed_generic_foods()

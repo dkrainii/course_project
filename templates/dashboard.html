@@ -11,16 +11,14 @@
   {% set cal_pct = (calories_in / targets.calories * 100) %}
   {% set cal_ring = [cal_pct, 100]|min %}
   {% set cal_over = calories_in > targets.calories %}
-  {% set cal_left = targets.calories - calories_in %}
 {% else %}
-  {% set cal_pct = 0 %}{% set cal_ring = 0 %}{% set cal_over = false %}{% set cal_left = none %}
+  {% set cal_pct = 0 %}{% set cal_ring = 0 %}{% set cal_over = false %}
 {% endif %}
 {% set macros = [
   (_('Protein'), proteins_g, targets.proteins if targets else none, 'bg-protein', 'bg-sky-500/15'),
   (_('Fat'),     fats_g,     targets.fats     if targets else none, 'bg-fat',     'bg-amber-500/15'),
   (_('Carbs'),   carbs_g,    targets.carbs    if targets else none, 'bg-carbs',   'bg-indigo-500/15'),
 ] %}
-{% set meal_order = ['breakfast', 'lunch', 'dinner', 'snack'] %}
 {% set day_url = url_for('dashboard', date=selected_date.isoformat()) %}
 
 {# ============================================================ TODAY #}
@@ -63,9 +61,7 @@
             </span>
             {% endif %}
           </div>
-          {% if targets %}
-          <p class="text-[13px] text-fg-muted mt-0.5">{{ _(targets.goal_label) }} · {% if targets.is_adaptive %}{{ _('Adaptive target from check-in') }}{% else %}{{ _('BMR %(bmr)s · TDEE %(tdee)s', bmr=targets.bmr, tdee=targets.tdee) }}{% endif %}</p>
-          {% else %}
+          {% if not targets %}
           <p class="text-[13px] text-fg-muted mt-0.5">{{ _('Complete your profile to unlock targets') }}</p>
           {% endif %}
         </div>
@@ -88,12 +84,6 @@
           <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
             <span class="text-[34px] leading-none font-bold tracking-tight tabular-nums">{{ "%.0f"|format(calories_in) }}</span>
             <span class="mt-1 text-xs font-medium text-fg-muted">{% if targets %}{{ _('of %(n)s kcal', n=targets.calories) }}{% else %}{{ _('kcal eaten') }}{% endif %}</span>
-            {% if cal_left is not none %}
-            <span class="mt-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold
-                         {{ 'bg-red-500/15 text-red-600 dark:text-red-400' if cal_over else 'bg-orange-500/15 text-orange-700 dark:text-orange-300' }}">
-              {% if cal_over %}{{ _('%(n).0f over', n=-cal_left) }}{% else %}{{ _('%(n).0f left', n=cal_left) }}{% endif %}
-            </span>
-            {% endif %}
           </div>
         </div>
 
@@ -232,19 +222,17 @@
             <span class="font-semibold tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if toward else 'text-fg' }}">{{ _('%(n)s kg', n='%+.1f'|format(ch)) }}</span> {{ _('vs a week earlier') }} ·
           {% endif %}
           {% if weight_log.date == today %}{{ _('Last weigh-in today') }}{% else %}{{ _('Last weigh-in %(day)s', day=weight_log.date|ldate) }}{% endif %}
-        {% elif wl_weight is not none %}
-          {{ _('From your profile · log weigh-ins to track the trend') }}
-        {% else %}
+        {% elif wl_weight is none %}
           {{ _('Log your first weigh-in to track the trend') }}
         {% endif %}
       </p>
     </section>
   </div>
 
-  {# ---------- Meals (grouped by meal type) ---------- #}
+  {# ---------- Food entries of the day ---------- #}
   <section class="mt-7" aria-labelledby="meals-heading">
     <div class="flex items-center justify-between mb-2 px-1">
-      <h2 id="meals-heading" class="{{ ui.h2 }}">{{ _('Meals') }}</h2>
+      <h2 id="meals-heading" class="{{ ui.h2 }}">{{ _('Food') }}</h2>
       <a href="{{ url_for('log_food', date=selected_date.isoformat()) }}" class="press inline-flex h-9 items-center gap-1 rounded-full px-3 text-sm font-semibold text-primary hover:bg-primary/10">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
         {{ _('Add') }}
@@ -252,22 +240,8 @@
     </div>
 
     {% if food_logs %}
-    <div class="space-y-3">
-      {% set others = food_logs|rejectattr('meal_type', 'in', meal_order)|list %}
-      {% for m in meal_order + (['other'] if others else []) %}
-      {% set items = others if m == 'other' else food_logs|selectattr('meal_type', 'equalto', m)|list %}
-      {% if items %}
-      <div class="{{ ui.list }}">
-        <div class="flex items-center justify-between px-4 sm:px-5 py-2.5 bg-surface">
-          <span class="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-fg-muted">
-            <span class="h-2 w-2 rounded-full {{ ui.meal_dots.get(m, 'bg-slate-400') }}" aria-hidden="true"></span>{{ _(m|capitalize) }}
-          </span>
-          <span class="text-[13px] font-semibold tabular-nums text-fg-muted">{{ _('%(n).0f kcal', n=items|sum(attribute='calories')) }}</span>
-        </div>
-        {% for log in items %}{{ ui.food_row(log, day_url) }}{% endfor %}
-      </div>
-      {% endif %}
-      {% endfor %}
+    <div class="{{ ui.list }}">
+      {% for log in food_logs %}{{ ui.food_row(log, day_url) }}{% endfor %}
     </div>
     {% else %}
     <div class="{{ ui.card }} px-6 py-10 text-center">
@@ -278,12 +252,11 @@
       <p class="mt-1 text-sm text-fg-muted">{{ _('Add a meal to fill your rings.') }}</p>
       <div class="mt-5 flex flex-col sm:flex-row items-center justify-center gap-2">
         <a href="{{ url_for('log_food', date=selected_date.isoformat()) }}" class="{{ ui.btn_primary }} w-full sm:w-auto">{{ _('Log food') }}</a>
-        {% if copy_from_meals %}
-        {% set copy_count = copy_from_meals.values()|sum(attribute='count') %}
+        {% if copy_from_day %}
+        {% set copy_count = copy_from_day.count %}
         <form method="post" action="{{ url_for('copy_meals') }}" class="w-full sm:w-auto">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="date" value="{{ selected_date.isoformat() }}">
-          <input type="hidden" name="meal_type" value="all">
           <input type="hidden" name="next" value="{{ day_url }}">
           <button type="submit" class="{{ ui.btn_secondary }} w-full sm:w-auto">
             {{ ngettext('Copy yesterday · %(num)d item', 'Copy yesterday · %(num)d items', copy_count) }}
@@ -513,28 +486,11 @@
       <div class="relative h-56 mt-5">
         <canvas id="qualityChart" aria-label="{{ _('Calories by Nutri-Score per day') }}" role="img"></canvas>
       </div>
-      <p class="mt-4 text-xs text-fg-muted">
-        {{ _('Grades come from Open Food Facts; %(n)s%% of your calories have one.', n=dq.rated_pct) }}
-        {% if dq.model_ready %}{{ _('Grades with a dashed outline are predicted by the Kolos model.') }}{% else %}{{ _('The Kolos model will rate the other foods once it is trained.') }}{% endif %}
-      </p>
       {% else %}
       <div class="rounded-2xl bg-surface-2 px-6 py-8 text-center text-sm text-fg-muted">{{ _('Log food to see how healthy your week was.') }}</div>
       {% endif %}
     </section>
 
-    {% if profile %}
-    <section aria-labelledby="profile-heading">
-      <h2 id="profile-heading" class="{{ ui.section_title }}">{{ _('Body') }}</h2>
-      <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {% for label, value in [(_('Gender'), _(profile.gender|capitalize) if profile.gender else '—'), (_('Height'), _('%(n)s cm', n=profile.height) if profile.height else '—'), (_('Weight'), _('%(n)s kg', n=profile.weight) if profile.weight else '—'), (_('Birth date'), profile.birth_date|ldate('long') if profile.birth_date else '—')] %}
-        <div class="{{ ui.card }} px-4 py-3">
-          <dt class="text-xs font-medium text-fg-muted">{{ label }}</dt>
-          <dd class="mt-0.5 text-base font-semibold tabular-nums">{{ value }}</dd>
-        </div>
-        {% endfor %}
-      </dl>
-    </section>
-    {% endif %}
   </div>
 </div>
 
