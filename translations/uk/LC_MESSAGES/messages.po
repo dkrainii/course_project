@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-25 13:10+0200\n"
+"POT-Creation-Date: 2026-12-06 19:33+0200\n"
 "PO-Revision-Date: 2026-09-27 12:03+0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: uk\n"
@@ -139,6 +139,27 @@ msgstr "Увійдіть, щоб продовжити."
 
 msgid "You do not have permission to access this page."
 msgstr "У вас немає доступу до цієї сторінки."
+
+msgid "No food logged yet"
+msgstr "Ще не записував їжу"
+
+#, python-format
+msgid "No food logged for %(num)d day"
+msgid_plural "No food logged for %(num)d days"
+msgstr[0] "Не записує їжу %(num)d день"
+msgstr[1] "Не записує їжу %(num)d дні"
+msgstr[2] "Не записує їжу %(num)d днів"
+
+#, python-format
+msgid "Eating %(pct)s%% of the calorie target"
+msgstr "Їсть %(pct)s%% від цілі калорій"
+
+#, python-format
+msgid "%(num)d piece of advice unread"
+msgid_plural "%(num)d pieces of advice unread"
+msgstr[0] "%(num)d порада непрочитана"
+msgstr[1] "%(num)d поради непрочитані"
+msgstr[2] "%(num)d порад непрочитано"
 
 msgid "Reset your Kolos password"
 msgstr "Відновлення пароля Kolos"
@@ -308,6 +329,15 @@ msgstr "%(coach)s завершило аналіз."
 msgid "Could not save the analysis. Please try again."
 msgstr "Не вдалося зберегти аналіз. Спробуйте ще раз."
 
+msgid "Recommendation not found."
+msgstr "Рекомендацію не знайдено."
+
+msgid "Marked as done. Your trainer will see it."
+msgstr "Позначено як виконане. Тренер це побачить."
+
+msgid "Could not save. Please try again."
+msgstr "Не вдалося зберегти. Спробуйте ще раз."
+
 msgid "Recommendation not found or it cannot be deleted."
 msgstr "Рекомендацію не знайдено або її не можна видалити."
 
@@ -359,6 +389,30 @@ msgstr "Продукти з росії та білорусі не підтрим
 
 msgid "Product not found."
 msgstr "Продукт не знайдено."
+
+msgid "Enter the duration first."
+msgstr "Спершу вкажіть тривалість."
+
+#, python-format
+msgid "%(met)s MET × %(kg)s kg × %(min)s min"
+msgstr "%(met)s MET × %(kg)s кг × %(min)s хв"
+
+#, python-format
+msgid "A rough estimate for a general workout (%(formula)s). Type the sport for a closer number."
+msgstr ""
+"Приблизна оцінка для звичайного тренування (%(formula)s). Вкажіть вид спорту, щоб число було "
+"точнішим."
+
+#, python-format
+msgid "%(coach)s matched it to “%(activity)s”: %(formula)s."
+msgstr "%(coach)s визначив це як «%(activity)s»: %(formula)s."
+
+#, python-format
+msgid "By the Compendium of Physical Activities: %(formula)s."
+msgstr "За довідником Compendium of Physical Activities: %(formula)s."
+
+msgid "Log your weight for a more accurate number."
+msgstr "Запишіть свою вагу, щоб розрахунок був точнішим."
 
 msgid "Photo recognition is still being trained. Search or scan the barcode for now."
 msgstr "Розпізнавання фото ще навчається. Поки що скористайтеся пошуком або штрихкодом."
@@ -426,9 +480,6 @@ msgstr "Не вдалося скопіювати. Спробуйте ще раз
 msgid "Enter between 50 and 2000 ml."
 msgstr "Введіть від 50 до 2000 мл."
 
-msgid "Could not save. Please try again."
-msgstr "Не вдалося зберегти. Спробуйте ще раз."
-
 #, python-format
 msgid "Added %(ml)d ml of water."
 msgstr "Додано %(ml)d мл води."
@@ -455,6 +506,12 @@ msgstr "Записано %(kg).1f кг за %(day)s."
 
 msgid "Could not save your weight. Please try again."
 msgstr "Не вдалося зберегти вагу. Спробуйте ще раз."
+
+msgid "Workout not found or access denied."
+msgstr "Тренування не знайдено або доступ заборонено."
+
+msgid "Workout deleted."
+msgstr "Тренування видалено."
 
 msgid "Entry not found or access denied."
 msgstr "Запис не знайдено або доступ заборонено."
@@ -642,6 +699,17 @@ msgstr "Онлайн-пошук зараз недоступний."
 msgid "Choose a food first."
 msgstr "Спершу виберіть продукт."
 
+msgid "Counted from protein, fat and carbs."
+msgstr "Пораховано з білків, жирів і вуглеводів."
+
+#, python-brace-format
+msgid "Protein, fat and carbs add up to {kcal} kcal."
+msgstr "За білками, жирами й вуглеводами виходить {kcal} ккал."
+
+#, python-brace-format
+msgid "Use {kcal}"
+msgstr "Підставити {kcal}"
+
 #, python-brace-format
 msgid "Looking up {code}…"
 msgstr "Шукаємо {code}…"
@@ -716,6 +784,12 @@ msgstr "Найімовірніше"
 msgid "Most likely: {name}"
 msgstr "Найімовірніше: {name}"
 
+msgid "This analysis was written in another language."
+msgstr "Цей аналіз написано іншою мовою."
+
+msgid "Run a new analysis"
+msgstr "Запустити новий аналіз"
+
 #, python-format
 msgid "Grade %(grade)s"
 msgstr "Оцінка %(grade)s"
@@ -764,9 +838,11 @@ msgstr "Записати"
 msgid "Dish ideas"
 msgstr "Ідеї страв"
 
-#, python-format
-msgid "P %(p)s · F %(f)s · C %(c)s g"
-msgstr "Б %(p)s · Ж %(f)s · В %(c)s г"
+msgid "kcal"
+msgstr "ккал"
+
+msgid "g"
+msgstr "г"
 
 #, python-format
 msgid "Nutri-Score %(g)s (predicted by Kolos)"
@@ -782,9 +858,6 @@ msgstr "Видалити «%(name)s»?"
 
 msgid "Delete entry"
 msgstr "Видалити запис"
-
-msgid "kcal"
-msgstr "ккал"
 
 #, python-format
 msgid "Delete %(name)s"
@@ -830,6 +903,9 @@ msgstr "Аналітика"
 
 msgid "Coach"
 msgstr "Коуч"
+
+msgid "Profile"
+msgstr "Профіль"
 
 msgid "Skip to content"
 msgstr "Перейти до вмісту"
@@ -903,8 +979,29 @@ msgstr "Йога"
 msgid "Duration (min)"
 msgstr "Тривалість (хв)"
 
+msgid "Intensity"
+msgstr "Інтенсивність"
+
+msgid "Easy"
+msgstr "Легко"
+
+msgctxt "workout intensity"
+msgid "Moderate"
+msgstr "Помірно"
+
+msgid "Hard"
+msgstr "Інтенсивно"
+
 msgid "Calories burned"
 msgstr "Спалено калорій"
+
+#, python-format
+msgid "Estimate with %(coach)s"
+msgstr "Порахує %(coach)s"
+
+#, python-format
+msgid "Not sure? Fill in the type and duration, then ask %(coach)s."
+msgstr "Не знаєте? Вкажіть тип і тривалість, а %(coach)s порахує."
 
 msgid "Save workout"
 msgstr "Зберегти тренування"
@@ -1004,11 +1101,11 @@ msgstr "Встановити"
 msgid "Dismiss"
 msgstr "Закрити"
 
-msgid "New recommendation from your coach"
-msgid_plural "New recommendations from your coach"
-msgstr[0] "Нова рекомендація від тренера"
-msgstr[1] "Нові рекомендації від тренера"
-msgstr[2] "Нові рекомендації від тренера"
+msgid "New advice from your trainer"
+msgid_plural "New advice from your trainer"
+msgstr[0] "Нова порада від тренера"
+msgstr[1] "Нові поради від тренера"
+msgstr[2] "Нових порад від тренера"
 
 msgid "Nutrition"
 msgstr "Харчування"
@@ -1027,22 +1124,14 @@ msgstr[0] "%(num)d день поспіль"
 msgstr[1] "%(num)d дні поспіль"
 msgstr[2] "%(num)d днів поспіль"
 
-msgid "Complete your profile to unlock targets"
-msgstr "Заповніть профіль, щоб отримати цілі"
-
 msgid "Targets"
 msgstr "Цілі"
 
 msgid "Set up"
 msgstr "Налаштувати"
 
-#, python-format
-msgid "%(eaten).0f kcal eaten of %(target)s kcal target"
-msgstr "З'їдено %(eaten).0f ккал із цілі %(target)s ккал"
-
-#, python-format
-msgid "%(eaten).0f kcal eaten"
-msgstr "З'їдено %(eaten).0f ккал"
+msgid "Complete your profile to unlock targets"
+msgstr "Заповніть профіль, щоб отримати цілі"
 
 #, python-format
 msgid "of %(n)s kcal"
@@ -1051,17 +1140,13 @@ msgstr "з %(n)s ккал"
 msgid "kcal eaten"
 msgstr "ккал з'їдено"
 
-msgid "g"
-msgstr "г"
+#, python-format
+msgid "%(eaten).0f kcal eaten of %(target)s kcal target"
+msgstr "З'їдено %(eaten).0f ккал із цілі %(target)s ккал"
 
-msgid "Food"
-msgstr "Їжа"
-
-msgid "Workout"
-msgstr "Тренування"
-
-msgid "Micros"
-msgstr "Мікро"
+#, python-format
+msgid "%(eaten).0f kcal eaten"
+msgstr "З'їдено %(eaten).0f ккал"
 
 msgid "Burned"
 msgstr "Спалено"
@@ -1074,6 +1159,15 @@ msgstr "Баланс"
 
 msgid "kcal eaten − burned"
 msgstr "ккал з'їдено − спалено"
+
+msgid "Food"
+msgstr "Їжа"
+
+msgid "Workout"
+msgstr "Тренування"
+
+msgid "Micros"
+msgstr "Мікро"
 
 msgid "Water"
 msgstr "Вода"
@@ -1116,10 +1210,6 @@ msgstr "Останнє зважування %(day)s"
 msgid "Log your first weigh-in to track the trend"
 msgstr "Запишіть перше зважування, щоб бачити динаміку"
 
-#, python-format
-msgid "%(n).0f kcal"
-msgstr "%(n).0f ккал"
-
 msgid "No meals logged for this day"
 msgstr "За цей день немає записів їжі"
 
@@ -1139,6 +1229,9 @@ msgstr "Тренування"
 #, python-format
 msgid "%(n)s min"
 msgstr "%(n)s хв"
+
+msgid "Delete workout"
+msgstr "Видалити тренування"
 
 msgid "No workouts logged for this day."
 msgstr "За цей день немає тренувань."
@@ -1212,22 +1305,6 @@ msgstr "Днів між першим і останнім зважуванням"
 msgid "Use calculated target (%(n)s)"
 msgstr "Повернути розраховану ціль (%(n)s)"
 
-msgid "Goal progress"
-msgstr "Прогрес до мети"
-
-msgid "Start"
-msgstr "Старт"
-
-msgid "Current"
-msgstr "Зараз"
-
-msgid "Target"
-msgstr "Ціль"
-
-#, python-format
-msgid "%(n)s%% toward goal"
-msgstr "%(n)s%% до мети"
-
 msgid "Macro distribution"
 msgstr "Розподіл БЖВ"
 
@@ -1240,8 +1317,8 @@ msgstr "Діаграма розподілу БЖВ"
 msgid "Calorie trend"
 msgstr "Динаміка калорій"
 
-msgid "Daily intake · last 7 days"
-msgstr "Споживання за день · останні 7 днів"
+msgid "Calories and weight · last 7 days"
+msgstr "Калорії та вага · останні 7 днів"
 
 msgid "Calorie trend chart"
 msgstr "Графік динаміки калорій"
@@ -1280,18 +1357,35 @@ msgstr "Калорії за Nutri-Score по днях"
 msgid "Log food to see how healthy your week was."
 msgstr "Записуйте їжу, щоб побачити, наскільки корисним був ваш тиждень."
 
-msgid "Gender"
-msgstr "Стать"
+msgid "From your trainer"
+msgstr "Від тренера"
 
-msgid "Height"
-msgstr "Зріст"
+msgid "New"
+msgstr "Нове"
+
+msgid "Done"
+msgstr "Готово"
 
 #, python-format
-msgid "%(n)s cm"
-msgstr "%(n)s см"
+msgid "%(coach)s knows this advice and builds on it in the analysis and the chat."
+msgstr "%(coach)s знає ці поради й спирається на них в аналізі та чаті."
 
-msgid "Birth date"
-msgstr "Дата народження"
+msgid "No advice from your trainer right now. It will show up here as soon as they send some."
+msgstr "Зараз порад від тренера немає. Вони з’являться тут, щойно тренер їх надішле."
+
+#, python-format
+msgid "Connect your trainer to get their advice here. %(coach)s will build on it."
+msgstr "Підключіть тренера, щоб отримувати тут його поради. %(coach)s спиратиметься на них."
+
+msgid "Connect a trainer"
+msgstr "Підключити тренера"
+
+#, python-format
+msgid "Done: %(num)d piece of advice"
+msgid_plural "Done: %(num)d pieces of advice"
+msgstr[0] "Виконано: %(num)d порада"
+msgstr[1] "Виконано: %(num)d поради"
+msgstr[2] "Виконано: %(num)d порад"
 
 #, python-format
 msgid "%(coach)s · your AI coach"
@@ -1299,9 +1393,6 @@ msgstr "%(coach)s · твій AI-коуч"
 
 msgid "Looks at your food log, weight and water, then tells you what to change and what to eat."
 msgstr "Дивиться на журнал їжі, вагу й воду та підказує, що змінити і що їсти."
-
-msgid "Run a new analysis"
-msgstr "Запустити новий аналіз"
 
 msgid "Analyze my last 7 days"
 msgstr "Проаналізувати останні 7 днів"
@@ -1332,18 +1423,6 @@ msgstr "Скільки калорій лишилось?"
 msgid "Snack idea"
 msgstr "Ідея перекусу"
 
-msgid "From your trainer"
-msgstr "Від тренера"
-
-msgid "AI · pending trainer review"
-msgstr "AI · чекає перевірки тренера"
-
-msgid "Delete this recommendation?"
-msgstr "Видалити цю рекомендацію?"
-
-msgid "Delete recommendation"
-msgstr "Видалити рекомендацію"
-
 msgid "Micronutrients"
 msgstr "Мікронутрієнти"
 
@@ -1361,9 +1440,6 @@ msgstr "Спожито"
 
 msgid "Unit"
 msgstr "Одиниця"
-
-msgid "Done"
-msgstr "Готово"
 
 msgid "Log weight"
 msgstr "Записати вагу"
@@ -1386,6 +1462,9 @@ msgstr "Запишіть їжу, щоб побачити БЖВ"
 msgid "Calories (kcal)"
 msgstr "Калорії (ккал)"
 
+msgid "Target"
+msgstr "Ціль"
+
 msgid "Choose day"
 msgstr "Вибір дня"
 
@@ -1404,14 +1483,14 @@ msgstr "Наступний тиждень"
 msgid "Log Food — Kolos"
 msgstr "Запис їжі — Kolos"
 
+msgid "Quick add"
+msgstr "Швидке додавання"
+
 msgid "Food photo"
 msgstr "Фото страви"
 
 msgid "Soon"
 msgstr "Скоро"
-
-msgid "Quick add"
-msgstr "Швидке додавання"
 
 msgid "Create food"
 msgstr "Створити продукт"
@@ -1471,11 +1550,26 @@ msgstr "Записано сьогодні"
 msgid "Logged %(day)s"
 msgstr "Записано %(day)s"
 
+#, python-format
+msgid "%(n).0f kcal"
+msgstr "%(n).0f ккал"
+
 msgid "Swipe an entry left to delete it."
 msgstr "Проведіть запис уліво, щоб видалити його."
 
 msgid "Nothing logged for this day yet."
 msgstr "За цей день ще нічого не записано."
+
+msgid "Repeat yesterday"
+msgstr "Повторити вчорашню їжу"
+
+#, python-format
+msgid "Repeat %(day)s"
+msgstr "Повторити їжу за %(day)s"
+
+#, python-format
+msgid "and %(n)s more"
+msgstr "і ще %(n)s"
 
 #, python-format
 msgid "%(num)d item"
@@ -1483,6 +1577,13 @@ msgid_plural "%(num)d items"
 msgstr[0] "%(num)d запис"
 msgstr[1] "%(num)d записи"
 msgstr[2] "%(num)d записів"
+
+msgid "Add to today"
+msgstr "Додати на сьогодні"
+
+#, python-format
+msgid "Add to %(day)s"
+msgstr "Додати на %(day)s"
 
 msgid "Kolos is still learning dishes"
 msgstr "Kolos ще вчиться розпізнавати страви"
@@ -1683,6 +1784,22 @@ msgstr "Зберегти й увійти"
 msgid "Profile — Kolos"
 msgstr "Профіль — Kolos"
 
+msgid "Trainer"
+msgstr "Тренер"
+
+msgid "Athlete"
+msgstr "Атлет"
+
+msgid "Daily targets"
+msgstr "Добові цілі"
+
+#, python-format
+msgid "Adaptive target from your weekly check-in (calculated: %(n)s kcal)."
+msgstr "Адаптивна ціль із щотижневого чекіну (розрахована: %(n)s ккал)."
+
+msgid "Review"
+msgstr "Переглянути"
+
 msgid "My trainer"
 msgstr "Мій тренер"
 
@@ -1711,18 +1828,25 @@ msgstr "Підключити"
 msgid "Scan QR code"
 msgstr "Сканувати QR-код"
 
-msgid "Daily targets"
-msgstr "Добові цілі"
-
 #, python-format
-msgid "Adaptive target from your weekly check-in (calculated: %(n)s kcal)."
-msgstr "Адаптивна ціль із щотижневого чекіну (розрахована: %(n)s ккал)."
-
-msgid "Review"
-msgstr "Переглянути"
+msgid "%(coach)s answers in this language too."
+msgstr "%(coach)s теж відповідатиме цією мовою."
 
 msgid "Details"
 msgstr "Дані"
+
+msgid "Gender"
+msgstr "Стать"
+
+msgid "Birth date"
+msgstr "Дата народження"
+
+msgid "Height"
+msgstr "Зріст"
+
+#, python-format
+msgid "%(n)s cm"
+msgstr "%(n)s см"
 
 msgid "Body & activity"
 msgstr "Тіло й активність"
@@ -1762,10 +1886,6 @@ msgstr "Цільова вага"
 msgid "Save changes"
 msgstr "Зберегти зміни"
 
-#, python-format
-msgid "%(coach)s answers in this language too."
-msgstr "%(coach)s теж відповідатиме цією мовою."
-
 msgid "Register — Kolos"
 msgstr "Реєстрація — Kolos"
 
@@ -1782,14 +1902,8 @@ msgstr "Після реєстрації ви підключитеся до тр�
 msgid "I am"
 msgstr "Я"
 
-msgid "Athlete"
-msgstr "Атлет"
-
 msgid "Track meals & workouts"
 msgstr "Записую їжу й тренування"
-
-msgid "Trainer"
-msgstr "Тренер"
 
 msgid "Guide your athletes"
 msgstr "Веду атлетів"
@@ -1863,6 +1977,9 @@ msgstr "Уже маєте акаунт?"
 
 msgid "Trainer Dashboard — Kolos"
 msgstr "Кабінет тренера — Kolos"
+
+msgid "Need attention"
+msgstr "Потребують уваги"
 
 msgid "Athletes"
 msgstr "Атлети"
@@ -1961,22 +2078,6 @@ msgstr "Ключові мікронутрієнти"
 msgid "No data yet."
 msgstr "Поки немає даних."
 
-#, python-format
-msgid "Latest analysis by %(coach)s · seen by the athlete"
-msgstr "Останній аналіз від %(coach)s · атлет його бачить"
-
-msgid "Awaiting approval"
-msgstr "Чекають на схвалення"
-
-msgid "AI suggestion · edit before approving"
-msgstr "Пропозиція AI · відредагуйте перед схваленням"
-
-msgid "Athlete / system"
-msgstr "Атлет / система"
-
-msgid "Approve"
-msgstr "Схвалити"
-
 msgid "New recommendation"
 msgstr "Нова рекомендація"
 
@@ -1986,11 +2087,31 @@ msgstr "Рекомендація"
 msgid "e.g. Increase protein at breakfast and add more leafy greens for iron."
 msgstr "напр. Додайте більше білка на сніданок і більше зелені для заліза."
 
-msgid "Appears on the athlete's Coach tab."
-msgstr "З'явиться на вкладці «Коуч» у атлета."
+#, python-format
+msgid "Appears at the top of the athlete's Coach tab. %(coach)s takes it into account."
+msgstr "З’явиться вгорі вкладки «Коуч» у спортсмена. %(coach)s це враховуватиме."
 
-msgid "Approved"
-msgstr "Схвалені"
+msgid "Sent"
+msgstr "Надіслано"
+
+msgid "Read"
+msgstr "Прочитано"
+
+msgid "Your advice"
+msgstr "Ваші поради"
+
+msgid "Awaiting approval"
+msgstr "Чекають на схвалення"
+
+msgid "AI suggestion · edit before approving"
+msgstr "Пропозиція AI · відредагуйте перед схваленням"
+
+msgid "Approve"
+msgstr "Схвалити"
+
+#, python-format
+msgid "Latest analysis by %(coach)s · seen by the athlete"
+msgstr "Останній аналіз від %(coach)s · атлет його бачить"
 
 msgid "Remove this athlete from your list? They can reconnect with a new code."
 msgstr "Видалити спортсмена зі списку? Він зможе підключитися знову з новим кодом."
@@ -2043,32 +2164,45 @@ msgstr "Видалити спортсмена"
 #~ msgid "Forgot your password? Ask the administrator for a temporary one and change it here."
 #~ msgstr "Забули пароль? Попросіть адміністратора про тимчасовий і змініть його тут."
 
-msgid "Counted from protein, fat and carbs."
-msgstr "Пораховано з білків, жирів і вуглеводів."
+#~ msgid "P %(p)s · F %(f)s · C %(c)s g"
+#~ msgstr "Б %(p)s · Ж %(f)s · В %(c)s г"
 
-msgid "Protein, fat and carbs add up to {kcal} kcal."
-msgstr "За білками, жирами й вуглеводами виходить {kcal} ккал."
+#~ msgid "Goal progress"
+#~ msgstr "Прогрес до мети"
 
-msgid "Use {kcal}"
-msgstr "Підставити {kcal}"
+#~ msgid "Start"
+#~ msgstr "Старт"
 
-msgid "Profile"
-msgstr "Профіль"
+#~ msgid "Current"
+#~ msgstr "Зараз"
 
-msgid "Repeat yesterday"
-msgstr "Повторити вчорашню їжу"
+#~ msgid "%(n)s%% toward goal"
+#~ msgstr "%(n)s%% до мети"
 
-#, python-format
-msgid "Repeat %(day)s"
-msgstr "Повторити їжу за %(day)s"
+#~ msgid "Daily intake · last 7 days"
+#~ msgstr "Споживання за день · останні 7 днів"
 
-#, python-format
-msgid "and %(n)s more"
-msgstr "і ще %(n)s"
+#~ msgid "New recommendation from your coach"
+#~ msgid_plural "New recommendations from your coach"
+#~ msgstr[0] "Нова рекомендація від тренера"
+#~ msgstr[1] "Нові рекомендації від тренера"
+#~ msgstr[2] "Нові рекомендації від тренера"
 
-msgid "Add to today"
-msgstr "Додати на сьогодні"
+#~ msgid "AI · pending trainer review"
+#~ msgstr "AI · чекає перевірки тренера"
 
-#, python-format
-msgid "Add to %(day)s"
-msgstr "Додати на %(day)s"
+#~ msgid "Delete this recommendation?"
+#~ msgstr "Видалити цю рекомендацію?"
+
+#~ msgid "Delete recommendation"
+#~ msgstr "Видалити рекомендацію"
+
+#~ msgid "Athlete / system"
+#~ msgstr "Атлет / система"
+
+#~ msgid "Appears on the athlete's Coach tab."
+#~ msgstr "З'явиться на вкладці «Коуч» у атлета."
+
+#~ msgid "Approved"
+#~ msgstr "Схвалені"
+

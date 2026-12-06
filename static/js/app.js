@@ -15,6 +15,7 @@
     const v = getComputedStyle(root).getPropertyValue(name).trim();
     return alpha == null ? `rgb(${v})` : `rgb(${v} / ${alpha})`;
   };
+  App.token = token;
   App.theme = () => ({
     dark: root.classList.contains('dark'),
     fg: token('--fg'),
@@ -22,6 +23,13 @@
     line: token('--line'),
     surface: token('--surface'),
     primary: token('--primary'),
+    chrome: token('--chrome'),
+    onChrome: token('--on-chrome'),
+    kcal: token('--kcal'),
+    protein: token('--protein'),
+    fat: token('--fat'),
+    carbs: token('--carbs'),
+    track: token('--track'),
   });
 
   /* ---------- Chart.js defaults (runs before page scripts) ---------- */
@@ -29,14 +37,19 @@
     if (!window.Chart) return;
     const t = App.theme();
     Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-    Chart.defaults.font.size = 12;
+    Chart.defaults.font.size = 13;
     Chart.defaults.color = t.muted;
     Chart.defaults.borderColor = t.line;
     Chart.defaults.plugins.legend.labels.usePointStyle = true;
     Chart.defaults.plugins.legend.labels.boxWidth = 8;
-    Chart.defaults.plugins.tooltip.backgroundColor = t.dark ? '#2C2C2E' : '#0F172A';
+    Chart.defaults.plugins.legend.labels.pointStyle = 'rect';
+    Chart.defaults.plugins.tooltip.backgroundColor = t.chrome;
+    Chart.defaults.plugins.tooltip.titleColor = t.onChrome;
+    Chart.defaults.plugins.tooltip.bodyColor = t.onChrome;
+    Chart.defaults.plugins.tooltip.borderColor = t.line;
+    Chart.defaults.plugins.tooltip.borderWidth = t.dark ? 1 : 0;
     Chart.defaults.plugins.tooltip.padding = 10;
-    Chart.defaults.plugins.tooltip.cornerRadius = 10;
+    Chart.defaults.plugins.tooltip.cornerRadius = 4;
   }
   applyChartDefaults();
 
@@ -520,9 +533,9 @@
       pill = document.createElement('div');
       pill.id = 'offlinePill';
       pill.setAttribute('role', 'status');
-      pill.className = 'fixed left-1/2 -translate-x-1/2 z-[58] inline-flex items-center gap-2 rounded-full bg-fg text-canvas px-4 h-9 text-[13px] font-semibold shadow-float';
+      pill.className = 'fixed left-1/2 -translate-x-1/2 z-[58] inline-flex items-center rounded bg-fg text-canvas px-4 h-9 text-[13px] font-medium';
       pill.style.top = 'calc(var(--safe-top) + 56px)';
-      pill.innerHTML = '<span class="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true"></span>' + App.t('Offline — showing saved data');
+      pill.textContent = App.t('Offline — showing saved data');
       document.body.appendChild(pill);
     }
     pill.hidden = false;
@@ -553,4 +566,45 @@
     if (isIOS() && !isStandalone()) revealInstall();
     if (hasViews()) showView(root.dataset.viewActive || 'today', { scroll: false });
   });
+
+  /* =====================================================================
+     Workout calories: Zernia estimates them from type, time, intensity and weight
+     ===================================================================== */
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-kcal-estimate]');
+    if (!btn) return;
+    const box = btn.closest('[data-kcal-estimator]');
+    const form = btn.closest('form');
+    const note = box.querySelector('[data-kcal-note]');
+    const input = box.querySelector('input[name="calories_burned"]');
+    const duration = form.querySelector('[name="duration_minutes"]');
+    if (!duration.value) {
+      note.textContent = App.t('Enter the duration first.');
+      duration.focus();
+      return;
+    }
+    if (!navigator.onLine) {
+      note.textContent = App.t("You're offline. Reconnect to talk to the coach.");
+      return;
+    }
+    const intensity = (form.querySelector('[name="intensity"]:checked') || {}).value || 'moderate';
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    try {
+      const r = await App.post(box.dataset.url, {
+        type: form.querySelector('[name="type"]').value,
+        duration_minutes: duration.value,
+        intensity,
+      });
+      input.value = r.kcal;
+      note.textContent = r.note;
+      haptic(8);
+    } catch (err) {
+      note.textContent = err.message || App.t('Could not save. Please try again.');
+    } finally {
+      btn.disabled = false;
+      btn.removeAttribute('aria-busy');
+    }
+  });
+
 })();

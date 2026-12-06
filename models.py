@@ -1,4 +1,5 @@
 import json
+import re
 import secrets
 from datetime import date, datetime, timedelta
 
@@ -269,6 +270,34 @@ class Recommendation(db.Model):
 
     report: Mapped["Report"] = relationship(back_populates="recommendations")
 
+    @property
+    def is_ai_draft(self) -> bool:
+        """A legacy AI suggestion still waiting for the trainer; the athlete never sees it."""
+        return self.status == REC_PENDING and self.content.startswith("[AI")
+
+    @property
+    def is_unread(self) -> bool:
+        return self.status in REC_UNREAD and not self.is_ai_draft
+
+    @property
+    def sent_at(self) -> datetime:
+        return self.report.created_at
+
+
+# Recommendation lifecycle: the trainer sends it, the athlete reads it, then marks it done.
+# "pending" and "approved" come from the earlier review flow and count as sent.
+REC_SENT, REC_READ, REC_DONE = "sent", "read", "done"
+REC_PENDING, REC_APPROVED = "pending", "approved"
+REC_UNREAD = (REC_SENT, REC_PENDING, REC_APPROVED)
+REC_OPEN = REC_UNREAD + (REC_READ,)
+
+
+def athlete_recommendations(user_id: int, done: bool = False) -> list["Recommendation"]:
+    """Trainer advice the athlete can see, newest first: open items, or the done ones."""
+    query = Recommendation.query.join(Report).filter(Report.user_id == user_id)
+    query = query.filter(Recommendation.status == REC_DONE) if done else query.filter(Recommendation.status.in_(REC_OPEN))
+    return [r for r in query.order_by(Recommendation.id.desc()).all() if not r.is_ai_draft]
+
 
 class FavoriteProduct(db.Model):
     __tablename__ = "favorite_products"
@@ -322,6 +351,14 @@ class CoachReport(db.Model):
             return json.loads(self.payload or "{}")
         except ValueError:
             return {}
+
+    @property
+    def lang(self) -> str:
+        """Language of the report text; reports saved before it was stored are told apart by Cyrillic."""
+        saved = self.data.get("lang")
+        if saved:
+            return saved
+        return "uk" if re.search(r"[а-яіїєґ]", (self.summary or "").lower()) else "en"
 
 
 class CoachMessage(db.Model):

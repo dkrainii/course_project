@@ -10,7 +10,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#F5F5F7">
+  <meta name="theme-color" content="rgb(246 249 252)">
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}{{ _('Kolos — nutrition & training') }}{% endblock %}</title>
 
@@ -44,7 +44,7 @@
         var changed = dark !== r.classList.contains('dark');
         r.classList.toggle('dark', dark);
         var t = document.querySelector('meta[name="theme-color"]');
-        if (t) t.content = dark ? '#000000' : '#F5F5F7';
+        if (t) t.content = dark ? 'rgb(8 11 16)' : 'rgb(246 249 252)';
         if (changed && document.body) document.dispatchEvent(new CustomEvent('app:themechange', { detail: { dark: dark } }));
       };
       window.__applyTheme();
@@ -52,6 +52,8 @@
     })();
   </script>
 
+  <link rel="preload" href="{{ url_for('static', filename='fonts/onest-v11-cyrillic_latin-regular.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{{ url_for('static', filename='fonts/fira-sans-extra-condensed-v11-cyrillic_latin-800.woff2') }}" as="font" type="font/woff2" crossorigin>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     (function () {
@@ -65,19 +67,31 @@
               canvas: v('--canvas'),
               surface: { DEFAULT: v('--surface'), 2: v('--surface-2') },
               line: v('--line'),
+              field: v('--field'),
+              rule: v('--rule-2'),
               fg: { DEFAULT: v('--fg'), muted: v('--fg-muted'), subtle: v('--fg-subtle') },
               primary: { DEFAULT: v('--primary'), strong: v('--primary-strong') },
               'on-primary': v('--on-primary'),
+              link: v('--link'),
               energy: v('--energy'),
               'on-energy': v('--on-energy'),
-              chrome: '#0F172A',
-              /* Metric colors — identical in both themes */
-              kcal: '#F97316', protein: '#0EA5E9', fat: '#F59E0B', carbs: '#6366F1',
+              error: v('--error'),
+              chrome: v('--chrome'),
+              'on-chrome': { DEFAULT: v('--on-chrome'), muted: v('--on-chrome-muted') },
+              /* Figures: kcal in ink, the macros a ramp on the ink hue (see static/css/app.css) */
+              kcal: v('--kcal'), protein: v('--protein'), fat: v('--fat'), carbs: v('--carbs'), track: v('--track'), plate: v('--plate'),
             },
             fontFamily: {
-              sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"Segoe UI"', 'Roboto', '"Helvetica Neue"', 'Inter', 'Arial', 'sans-serif'],
+              sans: ['var(--font-body)'],
+              display: ['var(--font-display)'],
+              mono: ['var(--font-outlier)'],
             },
-            borderRadius: { card: '20px' },
+            /* Three weights in use: body 400 and 500, display 800 */
+            fontWeight: { normal: '400', medium: '500', semibold: '500', bold: '800', extrabold: '800' },
+            borderRadius: {
+              DEFAULT: 'var(--radius-card)', sm: '2px', md: 'var(--radius-card)', lg: 'var(--radius-card)',
+              xl: 'var(--radius-card)', '2xl': 'var(--radius-card)', '3xl': 'var(--radius-card)', card: 'var(--radius-card)',
+            },
             boxShadow: {
               card: 'var(--shadow-card)',
               float: 'var(--shadow-float)',
@@ -125,7 +139,7 @@
 {% set endpoint = request.endpoint or '' %}
 {% set authed = current_user.is_authenticated %}
 {% set is_trainer = authed and current_user.role == 'trainer' %}
-{% set coach_count = (recommendations|length) if recommendations is defined and recommendations else 0 %}
+{% set coach_count = recommendations_unread if recommendations_unread is defined else 0 %}
 {% set day_param = selected_date.isoformat() if selected_date is defined and selected_date else none %}
 {% if authed %}
   {% if is_trainer %}
@@ -145,14 +159,14 @@
 {% macro tab(item, mobile=true) -%}
 <a href="{{ item.href }}" data-tab="{{ item.key }}" {% if item.active %}aria-current="page"{% endif %}
    {% if mobile %}
-   class="tab-link press relative flex-1 flex flex-col items-center justify-center gap-0.5 h-full text-[10px] font-medium"
+   class="tab-link press relative flex-1 flex flex-col items-center justify-center gap-0.5 h-full text-[11px] font-medium"
    {% else %}
-   class="group flex items-center gap-3 rounded-xl px-3 min-h-[44px] text-sm font-medium text-slate-400 hover:bg-white/5 hover:text-white aria-[current=page]:bg-white/10 aria-[current=page]:text-white"
+   class="group flex items-center gap-3 rounded-xl px-3 min-h-[44px] text-sm font-medium text-on-chrome-muted hover:bg-on-chrome/5 hover:text-on-chrome aria-[current=page]:bg-on-chrome/10 aria-[current=page]:text-on-chrome"
    {% endif %}>
-  <span class="relative {{ '' if mobile else 'text-slate-500 group-hover:text-slate-300 group-aria-[current=page]:text-emerald-400' }}">
+  <span class="relative {{ '' if mobile else 'text-on-chrome-muted group-hover:text-on-chrome group-aria-[current=page]:text-link' }}">
     {{ icon(item.icon, 'w-[26px] h-[26px]' if mobile else 'w-5 h-5') }}
     {% if item.badge %}
-    <span class="absolute -top-1 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[11px] font-semibold leading-[18px] text-center" aria-label="{{ item.badge }} new">{{ item.badge }}</span>
+    <span data-badge class="absolute -top-1 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-error text-canvas text-[11px] font-semibold leading-[18px] text-center" aria-label="{{ item.badge }} new">{{ item.badge }}</span>
     {% endif %}
   </span>
   {{ item.label }}
@@ -174,7 +188,7 @@
       <span class="toast-icon">{{ icon('check' if kind == 'success' else ('alert' if kind == 'error' else 'info'), 'w-5 h-5') }}</span>
       <p class="flex-1 min-w-0 pt-1.5 text-[15px] sm:text-sm font-medium leading-snug">{{ message }}</p>
       <button type="button" data-toast-close aria-label="{{ _('Dismiss notification') }}"
-              class="-mr-1 -mt-0.5 shrink-0 inline-flex items-center justify-center w-9 h-9 rounded-full text-fg-subtle hover:text-fg hover:bg-surface-2">
+              class="-mr-1 -mt-0.5 shrink-0 inline-flex items-center justify-center w-11 h-11 rounded text-fg-muted hover:text-fg hover:bg-surface-2">
         {{ icon('close', 'w-4 h-4', '2') }}
       </button>
       <span class="toast-progress" aria-hidden="true"></span>
@@ -189,19 +203,19 @@
   <div class="min-h-full lg:pl-64">
 
     {# ---------- Desktop sidebar ---------- #}
-    <aside class="app-sidebar app-chrome hidden lg:flex fixed inset-y-0 left-0 z-40 w-64 flex-col bg-chrome text-slate-400">
+    <aside class="app-sidebar app-chrome hidden lg:flex fixed inset-y-0 left-0 z-40 w-64 flex-col bg-chrome text-on-chrome-muted">
       <div class="flex items-center gap-3 px-6 h-20 shrink-0">
-        <img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="" class="h-10 w-10 rounded-xl">
+        <img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="" class="h-10 w-10 rounded ring-1 ring-on-chrome/15">
         <div class="leading-tight">
-          <p class="text-white font-semibold text-[15px]">Kolos</p>
-          <p class="text-xs text-slate-400">{{ _('Nutrition & training') }}</p>
+          <p class="font-display uppercase text-on-chrome text-[22px] leading-none">Kolos</p>
+          <p class="mt-1 text-xs text-on-chrome-muted">{{ _('Nutrition & training') }}</p>
         </div>
       </div>
 
       {% if not is_trainer %}
       <div class="px-3 pb-2">
         <button type="button" data-sheet-open="quickAddSheet"
-                class="press w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl bg-emerald-500 text-emerald-950 text-sm font-semibold hover:bg-emerald-400">
+                class="press w-full inline-flex items-center justify-center gap-2 h-11 rounded bg-primary text-on-primary font-display uppercase text-[17px] hover:bg-primary-strong">
           {{ icon('plus', 'w-5 h-5', '2.2') }} {{ _('New entry') }}
         </button>
       </div>
@@ -211,7 +225,7 @@
         {% for item in nav_items %}{{ tab(item, mobile=false) }}{% endfor %}
       </nav>
 
-      <div class="p-3 border-t border-white/5 space-y-1">
+      <div class="p-3 border-t border-on-chrome/10 space-y-1">
         {# Athletes change theme & language in Me (profile); trainers have no profile page. #}
         {% if is_trainer %}
         <div class="px-1 pb-2 space-y-2">
@@ -220,18 +234,18 @@
         </div>
         {% endif %}
         <button type="button" data-install data-install-action hidden
-                class="w-full flex items-center gap-3 rounded-xl px-3 min-h-[44px] text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white">
+                class="w-full flex items-center gap-3 rounded-xl px-3 min-h-[44px] text-sm font-medium text-on-chrome-muted hover:bg-on-chrome/5 hover:text-on-chrome">
           {{ icon('download', 'w-5 h-5') }} {{ _('Install app') }}
         </button>
         <div class="flex items-center gap-3 rounded-xl px-3 py-3">
-          <div class="h-9 w-9 shrink-0 rounded-full bg-slate-700 text-white flex items-center justify-center text-sm font-semibold uppercase">{{ current_user.email[:1] }}</div>
+          <div class="h-9 w-9 shrink-0 rounded bg-on-chrome/10 text-on-chrome flex items-center justify-center font-display text-lg">{{ current_user.email[:1]|upper }}</div>
           <div class="min-w-0 flex-1">
-            <p class="text-sm text-white truncate" title="{{ current_user.email }}">{{ current_user.email }}</p>
-            <p class="text-xs text-emerald-400 capitalize">{{ current_user.role }}</p>
+            <p class="text-sm text-on-chrome truncate break-words min-w-0" title="{{ current_user.email }}">{{ current_user.email }}</p>
+            <p class="text-xs text-on-chrome-muted capitalize">{{ current_user.role }}</p>
           </div>
         </div>
         <a href="{{ url_for('logout') }}"
-           class="flex items-center gap-3 rounded-xl px-3 min-h-[44px] text-sm font-medium text-slate-400 hover:bg-red-500/10 hover:text-red-300">
+           class="flex items-center gap-3 rounded-xl px-3 min-h-[44px] text-sm font-medium text-on-chrome-muted hover:bg-on-chrome/5 hover:text-on-chrome">
           {{ icon('logout', 'w-5 h-5') }} {{ _('Sign out') }}
         </a>
       </div>
@@ -239,24 +253,24 @@
 
     {# ---------- Mobile app bar ---------- #}
     {% set bar_title = page_bar_title or page_title or '' %}
-    <header class="app-bar app-chrome lg:hidden sticky top-0 z-30 bg-canvas/80 backdrop-blur-xl backdrop-saturate-150 {{ 'is-collapsed' if not page_title else '' }}">
+    <header class="app-bar app-chrome lg:hidden sticky top-0 z-30 bg-canvas {{ 'is-collapsed' if not page_title else '' }}">
       <div class="relative flex h-12 items-center justify-between px-2">
         {% if presented %}
-        <a href="{{ page_back_url }}" class="press inline-flex h-11 items-center px-2 text-[17px] text-primary">{{ _('Cancel') }}</a>
+        <a href="{{ page_back_url }}" class="press inline-flex h-11 items-center px-2 text-[17px] text-link">{{ _('Cancel') }}</a>
         {% elif page_back_url %}
-        <a href="{{ page_back_url }}" class="press inline-flex h-11 items-center -ml-1 pr-2 text-[17px] text-primary">
+        <a href="{{ page_back_url }}" class="press inline-flex h-11 items-center -ml-1 pr-2 text-[17px] text-link">
           {{ icon('chevron-left', 'w-6 h-6', '2.2') }}{{ page_back_label or _('Back') }}
         </a>
         {% else %}
-        <img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="" class="ml-1 h-8 w-8 rounded-[9px]">
+        <img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="" class="ml-1 h-8 w-8 rounded dark:ring-1 dark:ring-line">
         {% endif %}
         <p class="app-bar-title absolute left-1/2 -translate-x-1/2 max-w-[55%] truncate text-[17px] font-semibold" data-view-title-target {% if page_title %}aria-hidden="true"{% endif %}>{{ bar_title }}</p>
         {% if presented %}
         <span class="w-16" aria-hidden="true"></span>
         {% else %}
         <button type="button" data-sheet-open="accountSheet" aria-label="{{ _('Account') }}"
-                class="press inline-flex h-11 w-11 items-center justify-center rounded-full">
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-surface-2 text-sm font-semibold uppercase text-fg">{{ current_user.email[:1] }}</span>
+                class="press inline-flex h-11 w-11 items-center justify-center rounded">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 font-display text-lg text-fg">{{ current_user.email[:1]|upper }}</span>
         </button>
         {% endif %}
       </div>
@@ -267,8 +281,8 @@
       <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 pt-2 lg:pt-10">
         {% if page_title %}
         <header class="mb-5 lg:mb-8" data-large-title>
-          {% if page_subtitle %}<p class="text-[13px] sm:text-sm font-semibold uppercase tracking-wide text-fg-muted">{{ page_subtitle }}</p>{% endif %}
-          <h1 class="text-[34px] leading-tight font-bold tracking-tight text-fg" data-view-title-target>{{ page_title }}</h1>
+          <h1 class="font-display uppercase text-[44px] sm:text-[56px] leading-[.92] text-fg" data-view-title-target>{{ page_title }}</h1>
+          {% if page_subtitle %}<p class="mt-2 text-[15px] text-fg-muted">{{ page_subtitle }}</p>{% endif %}
         </header>
         {% endif %}
         {% block content %}{% endblock %}
@@ -277,7 +291,7 @@
 
     {# ---------- Mobile tab bar (hidden on presented screens) ---------- #}
     {% if not presented %}
-    <nav class="app-tabbar app-chrome lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/85 backdrop-blur-xl backdrop-saturate-150 border-t border-line" aria-label="{{ _('Main') }}">
+    <nav class="app-tabbar app-chrome lg:hidden fixed bottom-0 inset-x-0 z-40 bg-canvas border-t-2 border-rule" aria-label="{{ _('Main') }}">
       <div class="flex items-stretch h-16 max-w-lg mx-auto px-1">
         {% if is_trainer %}
           {% for item in nav_items %}{{ tab(item) }}{% endfor %}
@@ -290,7 +304,7 @@
           {{ tab(nav_items[1]) }}
           <div class="flex-1 flex items-center justify-center">
             <button type="button" data-sheet-open="quickAddSheet" aria-label="{{ _('New entry') }}"
-                    class="press -mt-5 inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-on-primary shadow-float ring-4 ring-canvas">
+                    class="press -mt-5 inline-flex h-14 w-14 items-center justify-center rounded bg-primary text-on-primary ring-4 ring-canvas">
               {{ icon('plus', 'w-7 h-7', '2.4') }}
             </button>
           </div>
@@ -311,9 +325,9 @@
       <div data-sheet-drag class="pb-1"><div class="sheet-handle"></div></div>
       <div class="sheet-body px-4 pb-4 pt-2">
         <div class="flex items-center gap-3 px-2 py-3">
-          <span class="inline-flex h-12 w-12 items-center justify-center rounded-full bg-primary/15 text-primary text-lg font-semibold uppercase">{{ current_user.email[:1] }}</span>
+          <span class="inline-flex h-12 w-12 items-center justify-center rounded bg-surface-2 text-fg font-display text-2xl">{{ current_user.email[:1]|upper }}</span>
           <div class="min-w-0">
-            <h2 id="accountSheetTitle" class="truncate text-[17px] font-semibold">{{ current_user.email }}</h2>
+            <h2 id="accountSheetTitle" class="truncate break-words min-w-0 text-[17px] font-semibold">{{ current_user.email }}</h2>
             <p class="text-sm text-fg-muted capitalize">{{ current_user.role }}</p>
           </div>
         </div>
@@ -328,12 +342,12 @@
           </button>
         </div>
         {% if is_trainer %}
-        <p class="mt-5 mb-2 px-2 text-[13px] font-semibold uppercase tracking-wide text-fg-muted">{{ _('Appearance') }}</p>
+        <p class="mt-5 mb-2 px-2 text-sm font-medium text-fg-muted">{{ _('Appearance') }}</p>
         {{ ui.theme_switch() }}
-        <p class="mt-5 mb-2 px-2 text-[13px] font-semibold uppercase tracking-wide text-fg-muted">{{ _('Language') }}</p>
+        <p class="mt-5 mb-2 px-2 text-sm font-medium text-fg-muted">{{ _('Language') }}</p>
         {{ ui.language_switch(current_lang, languages, request.full_path if request.query_string else request.path) }}
         {% endif %}
-        <a href="{{ url_for('logout') }}" class="press mt-5 flex items-center justify-center gap-2 min-h-[52px] rounded-2xl bg-surface-2 text-[17px] font-medium text-red-600 dark:text-red-400">
+        <a href="{{ url_for('logout') }}" class="press mt-5 flex items-center justify-center gap-2 min-h-[52px] rounded-2xl bg-surface-2 text-[17px] font-medium text-error">
           {{ icon('logout', 'w-5 h-5') }} {{ _('Sign out') }}
         </a>
       </div>
@@ -347,22 +361,22 @@
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="quickAddTitle">
       <div data-sheet-drag class="pb-1"><div class="sheet-handle"></div></div>
       <div class="sheet-body px-4 pb-5 pt-2">
-        <h2 id="quickAddTitle" class="px-1 pb-4 text-xl font-bold tracking-tight">{{ _('New entry') }}</h2>
+        <h2 id="quickAddTitle" class="px-1 pb-4 font-display uppercase text-[28px] leading-none">{{ _('New entry') }}</h2>
         <div class="grid grid-cols-2 gap-3">
           <a href="{{ url_for('log_food', date=day_param) if day_param else url_for('log_food') }}"
-             class="press flex flex-col items-start gap-3 rounded-2xl bg-orange-500/10 p-4 min-h-[120px]">
-            <span class="inline-flex h-11 w-11 items-center justify-center rounded-full bg-kcal text-white">{{ icon('food', 'w-6 h-6') }}</span>
+             class="press flex flex-col items-start gap-3 rounded border-t-2 border-rule bg-surface p-4 min-h-[120px] hover:bg-surface-2">
+            <span class="inline-flex h-11 w-11 items-center justify-center rounded bg-fg text-canvas">{{ icon('food', 'w-6 h-6') }}</span>
             <span><span class="block text-[17px] font-semibold">{{ _('Log food') }}</span><span class="block text-sm text-fg-muted">{{ _('Meal or snack') }}</span></span>
           </a>
           <button type="button" data-sheet-open="workoutSheet"
-                  class="press flex flex-col items-start gap-3 rounded-2xl bg-emerald-500/10 p-4 min-h-[120px] text-left">
-            <span class="inline-flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600 text-white">{{ icon('bolt', 'w-6 h-6') }}</span>
+                  class="press flex flex-col items-start gap-3 rounded border-t-2 border-rule bg-surface p-4 min-h-[120px] text-left hover:bg-surface-2">
+            <span class="inline-flex h-11 w-11 items-center justify-center rounded bg-fg text-canvas">{{ icon('bolt', 'w-6 h-6') }}</span>
             <span><span class="block text-[17px] font-semibold">{{ _('Log workout') }}</span><span class="block text-sm text-fg-muted">{{ _('Training session') }}</span></span>
           </button>
         </div>
         <a href="{{ url_for('log_food', date=day_param, scan=1) if day_param else url_for('log_food', scan=1) }}"
            class="press mt-3 flex items-center gap-3 rounded-2xl bg-surface-2 px-4 min-h-[56px]">
-          <span class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary/15 text-primary">
+          <span class="inline-flex h-9 w-9 items-center justify-center rounded bg-primary text-on-primary">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z"/></svg>
           </span>
           <span class="flex-1 text-[17px] font-semibold">{{ _('Scan barcode') }}</span>
@@ -378,8 +392,8 @@
     <div class="sheet-backdrop" data-sheet-close></div>
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="workoutSheetTitle">
       <div data-sheet-drag class="flex items-center justify-between px-4 pt-1 pb-2">
-        <button type="button" data-sheet-close class="h-11 px-2 text-[17px] text-primary">{{ _('Cancel') }}</button>
-        <h2 id="workoutSheetTitle" class="text-[17px] font-semibold">{{ _('Log workout') }}</h2>
+        <button type="button" data-sheet-close class="h-11 px-2 text-[17px] text-link">{{ _('Cancel') }}</button>
+        <h2 id="workoutSheetTitle" class="font-display uppercase text-[22px] leading-none">{{ _('Log workout') }}</h2>
         <span class="w-16" aria-hidden="true"></span>
       </div>
       <div class="sheet-body px-4 pb-5">
@@ -391,19 +405,38 @@
             <input type="text" id="w-type" name="type" required placeholder="{{ _('e.g. Running, Strength') }}" autocomplete="off" class="{{ ui.input }}">
             <div class="mt-2 flex flex-wrap gap-2" role="group" aria-label="{{ _('Suggestions') }}">
               {% for t in [_('Running'), _('Strength'), _('Cycling'), _('Swimming'), _('Yoga')] %}
-              <button type="button" class="press h-9 px-3.5 rounded-full bg-surface-2 text-sm font-medium" onclick="document.getElementById('w-type').value='{{ t }}'">{{ t }}</button>
+              <button type="button" class="press h-9 px-3.5 rounded border border-field text-sm font-medium hover:bg-surface-2" onclick="document.getElementById('w-type').value='{{ t }}'">{{ t }}</button>
               {% endfor %}
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label for="w-duration" class="{{ ui.label }}">{{ _('Duration (min)') }}</label>
-              <input type="number" id="w-duration" name="duration_minutes" required min="1" inputmode="numeric" class="{{ ui.input }}">
+          <div>
+            <label for="w-duration" class="{{ ui.label }}">{{ _('Duration (min)') }}</label>
+            <input type="number" id="w-duration" name="duration_minutes" required min="1" inputmode="numeric" class="{{ ui.input }}">
+          </div>
+          <fieldset>
+            <legend class="{{ ui.label }}">{{ _('Intensity') }}</legend>
+            <div class="grid grid-cols-3 gap-1 rounded bg-surface-2 p-1">
+              {% for value, text in [('light', _('Easy')), ('moderate', pgettext('workout intensity', 'Moderate')), ('vigorous', _('Hard'))] %}
+              <label class="relative">
+                <input type="radio" name="intensity" value="{{ value }}" class="peer sr-only" {% if value == 'moderate' %}checked{% endif %}>
+                <span class="press flex h-10 items-center justify-center rounded text-[15px] font-medium text-fg-muted hover:text-fg peer-checked:bg-primary peer-checked:text-on-primary">{{ text }}</span>
+              </label>
+              {% endfor %}
             </div>
-            <div>
-              <label for="w-kcal" class="{{ ui.label }}">{{ _('Calories burned') }}</label>
-              <input type="number" id="w-kcal" name="calories_burned" step="0.1" min="0" value="0" inputmode="decimal" class="{{ ui.input }}">
+          </fieldset>
+          {# Calories: typed in, or estimated by Zernia from type, time, intensity and body weight #}
+          <div data-kcal-estimator data-url="{{ url_for('api_workout_estimate') }}">
+            <div class="mb-1.5 flex items-end justify-between gap-3">
+              <label for="w-kcal" class="{{ ui.label }} !mb-0">{{ _('Calories burned') }}</label>
+              <button type="button" data-kcal-estimate
+                      class="press -my-1 inline-flex min-h-[40px] items-center gap-1.5 rounded border border-field px-2.5 text-[14px] font-medium text-fg hover:border-fg hover:bg-surface-2 disabled:opacity-55">
+                <span class="inline-flex h-6 w-6 items-center justify-center rounded-sm bg-chrome text-primary">{{ ui.zernia_mark('w-4 h-4') }}</span>
+                {{ _('Estimate with %(coach)s', coach=coach_name) }}
+              </button>
             </div>
+            <input type="number" id="w-kcal" name="calories_burned" step="1" min="0" value="0" inputmode="decimal" class="{{ ui.input }}"
+                   aria-describedby="w-kcal-note">
+            <p id="w-kcal-note" data-kcal-note class="{{ ui.hint }} min-h-[1lh]" aria-live="polite">{{ _('Not sure? Fill in the type and duration, then ask %(coach)s.', coach=coach_name) }}</p>
           </div>
           <button type="submit" class="{{ ui.btn_primary }} w-full">{{ _('Save workout') }}</button>
         </form>
@@ -432,10 +465,10 @@
     <div class="sheet-panel" role="alertdialog" aria-modal="true" aria-labelledby="confirmSheetMsg">
       <div class="action-group">
         <p id="confirmSheetMsg" data-confirm-message class="px-4 py-3.5 text-center text-[13px] text-fg-muted border-b border-line"></p>
-        <button type="button" data-confirm-ok class="action-btn font-medium text-red-600 dark:text-red-400">{{ _('Delete') }}</button>
+        <button type="button" data-confirm-ok class="action-btn font-medium text-error">{{ _('Delete') }}</button>
       </div>
       <div class="action-group mt-2">
-        <button type="button" data-sheet-close class="action-btn font-semibold text-primary">{{ _('Cancel') }}</button>
+        <button type="button" data-sheet-close class="action-btn font-semibold text-link">{{ _('Cancel') }}</button>
       </div>
     </div>
   </div>
@@ -447,18 +480,18 @@
       <div data-sheet-drag class="pb-1"><div class="sheet-handle"></div></div>
       <div class="sheet-body px-5 pb-6 pt-3">
         <div class="flex items-center gap-4">
-          <img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="" class="h-14 w-14 rounded-2xl shadow-card">
+          <img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="" class="h-14 w-14 rounded">
           <div>
-            <h2 id="installSheetTitle" class="text-xl font-bold tracking-tight">{{ _('Install the app') }}</h2>
+            <h2 id="installSheetTitle" class="font-display uppercase text-[26px] leading-none">{{ _('Install the app') }}</h2>
             <p class="text-sm text-fg-muted">{{ _('Full screen, one tap from your Home Screen.') }}</p>
           </div>
         </div>
         <ol class="mt-5 rounded-2xl bg-surface-2 divide-y divide-line text-[15px]">
-          <li class="flex items-center gap-3 px-4 min-h-[56px]"><span class="font-semibold text-fg-muted w-4">1</span>{{ _('Tap') }} <span class="inline-flex items-center gap-1 font-semibold">{{ icon('share', 'w-5 h-5 text-blue-500') }} {{ _('Share') }}</span> {{ _('in the browser bar') }}</li>
+          <li class="flex items-center gap-3 px-4 min-h-[56px]"><span class="font-semibold text-fg-muted w-4">1</span>{{ _('Tap') }} <span class="inline-flex items-center gap-1 font-semibold">{{ icon('share', 'w-5 h-5 text-link') }} {{ _('Share') }}</span> {{ _('in the browser bar') }}</li>
           <li class="flex items-center gap-3 px-4 min-h-[56px]"><span class="font-semibold text-fg-muted w-4">2</span>{{ _('Choose') }} <span class="inline-flex items-center gap-1 font-semibold">{{ icon('add-square', 'w-5 h-5') }} {{ _('Add to Home Screen') }}</span></li>
           <li class="flex items-center gap-3 px-4 min-h-[56px]"><span class="font-semibold text-fg-muted w-4">3</span>{{ _('Tap') }} <span class="font-semibold">{{ _('Add') }}</span></li>
         </ol>
-        <button type="button" data-sheet-close class="press mt-4 w-full min-h-[52px] rounded-2xl bg-primary text-on-primary text-[17px] font-semibold">{{ _('Got it') }}</button>
+        <button type="button" data-sheet-close class="press mt-4 w-full min-h-[52px] rounded bg-primary text-on-primary font-display uppercase text-[19px] hover:bg-primary-strong">{{ _('Got it') }}</button>
       </div>
     </div>
   </div>

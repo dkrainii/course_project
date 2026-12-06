@@ -26,8 +26,14 @@
   let selected = data.preselected ? remember(data.preselected) : null;
 
   const fmt = (n) => (Math.round(n * 10) / 10).toString();
-  const meta = (p) => App.t('{kcal} kcal · P {p} · F {f} · C {c}', { kcal: Math.round(p.kcal), p: fmt(p.p), f: fmt(p.f), c: fmt(p.c) })
-    + ' · ' + (p.portion ? App.t('last {g} g', { g: Math.round(p.portion) }) : App.t('per 100 g'));
+  /* Figures as separate columns, never a dot-joined string (the translation keeps its separators) */
+  const macroParts = (p) => App.t('{kcal} kcal · P {p} · F {f} · C {c}', { kcal: Math.round(p.kcal), p: fmt(p.p), f: fmt(p.f), c: fmt(p.c) }).split(' · ');
+  const meta = (p) => macroParts(p).concat(p.portion ? App.t('last {g} g', { g: Math.round(p.portion) }) : App.t('per 100 g'));
+  const fillMeta = (el, parts) => el.replaceChildren(...parts.map((t) => {
+    const s = document.createElement('span');
+    s.textContent = t;
+    return s;
+  }));
 
   /* Nutri-Score chip (.grade-* in app.css); a dashed outline marks a model prediction. */
   function paintGrade(el, p) {
@@ -35,7 +41,7 @@
     if (!p.grade) return;
     const predicted = p.grade_src === 'model';
     el.className = `grade-chip grade-${p.grade}${predicted ? ' grade-model' : ''}`;
-    el.textContent = p.grade;
+    el.textContent = p.grade.toUpperCase();
     el.setAttribute('role', 'img');
     const label = App.t(predicted ? 'Nutri-Score {g} (predicted by Kolos)' : 'Nutri-Score {g}', { g: p.grade.toUpperCase() });
     el.setAttribute('aria-label', label);
@@ -47,7 +53,7 @@
     const el = tpl.content.firstElementChild.cloneNode(true);
     el.dataset.id = p.id;
     el.querySelector('[data-name]').textContent = p.label;
-    el.querySelector('[data-meta]').textContent = meta(p);
+    fillMeta(el.querySelector('[data-meta]'), meta(p));
     paintGrade(el.querySelector('[data-grade]'), p);
     const pick = el.querySelector('[data-pick]');
     pick.setAttribute('aria-checked', String(selected && selected.id === p.id));
@@ -66,19 +72,19 @@
     container.replaceChildren();
     if (heading) {
       const h = document.createElement('p');
-      h.className = 'px-1 mt-4 mb-2 text-[13px] font-semibold uppercase tracking-wide text-fg-muted';
+      h.className = 'px-1 mt-4 mb-2 text-sm font-medium text-fg-muted';
       h.textContent = heading;
       container.appendChild(h);
     }
     if (!items.length) {
       const empty = document.createElement('div');
-      empty.className = 'rounded-[20px] bg-surface shadow-card px-6 py-8 text-center text-sm text-fg-muted';
+      empty.className = 'well px-6 py-8 text-center text-sm text-fg-muted';
       empty.textContent = emptyText;
       container.appendChild(empty);
       return;
     }
     const list = document.createElement('div');
-    list.className = 'bg-surface rounded-[20px] shadow-card divide-y divide-line overflow-hidden';
+    list.className = 'well divide-y divide-line overflow-hidden';
     list.setAttribute('role', 'radiogroup');
     items.forEach(p => list.appendChild(row(p)));
     container.appendChild(list);
@@ -99,9 +105,7 @@
     if (selected) {
       paintGrade(document.getElementById('selectedGrade'), selected);
       document.getElementById('selectedName').textContent = selected.label;
-      document.getElementById('selectedMeta').textContent =
-        App.t('{kcal} kcal · P {p} · F {f} · C {c}', { kcal: Math.round(selected.kcal), p: fmt(selected.p), f: fmt(selected.f), c: fmt(selected.c) })
-        + ' · ' + App.t('per 100 g');
+      fillMeta(document.getElementById('selectedMeta'), macroParts(selected).concat(App.t('per 100 g')));
     }
     updatePreview();
   }
@@ -404,18 +408,18 @@
     title.appendChild(name);
     if (likely) {  // the model is confident: this is most probably the dish
       const chip = document.createElement('span');
-      chip.className = 'shrink-0 whitespace-nowrap rounded-full bg-violet-500/15 px-2 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300';
+      chip.className = 'shrink-0 whitespace-nowrap rounded-sm bg-primary px-1.5 py-0.5 text-[12px] font-medium text-on-primary';
       chip.textContent = App.t('Most likely');
       title.appendChild(chip);
     }
     const sub = document.createElement('span');
-    sub.className = 'block text-[13px] text-fg-muted';
-    sub.textContent = c.product ? meta(c.product) : App.t('Not in the food list yet. Try search.');
+    sub.className = 'flex flex-wrap gap-x-3 font-mono text-[13px] text-fg-muted';
+    if (c.product) fillMeta(sub, meta(c.product)); else sub.textContent = App.t('Not in the food list yet. Try search.');
     text.append(title, sub);
     const conf = document.createElement('span');
     conf.className = 'flex w-16 shrink-0 flex-col items-end gap-1';
-    conf.innerHTML = '<span class="text-[13px] font-semibold tabular-nums"></span>'
-      + '<span class="h-1.5 w-full overflow-hidden rounded-full bg-surface-2"><span class="block h-full rounded-full bg-violet-500"></span></span>';
+    conf.innerHTML = '<span class="font-mono text-[13px] tabular-nums"></span>'
+      + '<span class="h-1.5 w-full overflow-hidden bg-track"><span class="block h-full bg-fg"></span></span>';
     conf.firstChild.textContent = `${pct}%`;
     conf.lastChild.firstChild.style.width = `${pct}%`;
     conf.setAttribute('aria-label', App.t('Confidence {n}%', { n: pct }));
@@ -506,7 +510,7 @@
       if (Math.abs(typed - calc) > Math.max(10, calc * 0.1)) {
         const use = document.createElement('button');
         use.type = 'button';
-        use.className = 'press min-h-[32px] font-semibold text-primary';
+        use.className = 'press min-h-[32px] font-medium text-link underline underline-offset-2';
         use.textContent = App.t('Use {kcal}', { kcal: calc });
         use.addEventListener('click', () => { kcal.value = calc; kcal.dataset.auto = '1'; update(); kcal.focus(); });
         show(App.t('Protein, fat and carbs add up to {kcal} kcal.', { kcal: calc }), use);

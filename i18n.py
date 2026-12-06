@@ -54,6 +54,7 @@ JS_STRINGS = [
     N_("Dismiss notification"),
     N_("Delete"),
     N_("{kcal} kcal · P {p} · F {f} · C {c}"),
+    N_("Enter the duration first."),
     N_("last {g} g"),
     N_("per 100 g"),
     N_("Add {name} to favorites"),

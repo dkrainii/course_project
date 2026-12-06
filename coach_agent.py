@@ -22,7 +22,8 @@ from flask_babel import gettext as _
 
 from i18n import DEFAULT_LANGUAGE, MODEL_LANGUAGE_NAMES, current_language
 from llm_providers import Provider, ProviderError, get_provider
-from models import CoachMessage, CoachReport, FoodLog, Goal, Product, Profile, WaterLog, WeightLog, db
+from models import (CoachMessage, CoachReport, FoodLog, Goal, Product, Profile, WaterLog, WeightLog,
+                    athlete_recommendations, db)
 from nutrition import (
     GOAL_LABELS,
     calculate_age,
@@ -193,12 +194,30 @@ def _language_name(lang: str | None) -> str:
     return MODEL_LANGUAGE_NAMES.get(lang or DEFAULT_LANGUAGE, MODEL_LANGUAGE_NAMES[DEFAULT_LANGUAGE])
 
 
-def system_prompt(lang: str | None = None) -> str:
-    return SYSTEM_PROMPT.replace("{language}", _language_name(lang))
+TRAINER_ADVICE_LIMIT = 5  # newest open pieces of trainer advice passed to the model
 
 
-def chat_system_prompt(lang: str | None = None) -> str:
-    return CHAT_SYSTEM_PROMPT.replace("{language}", _language_name(lang))
+def trainer_advice(user_id: int) -> list[str]:
+    """The trainer's open advice for this athlete (not yet marked done), newest first."""
+    return [r.content.strip() for r in athlete_recommendations(user_id)][:TRAINER_ADVICE_LIMIT]
+
+
+def _with_trainer_advice(prompt: str, advice: list[str] | None) -> str:
+    if not advice:
+        return prompt
+    lines = "\n".join(f"- {a}" for a in advice)
+    return (f"{prompt}\n\nThe athlete works with a human trainer, who gave this advice (newest first):\n{lines}\n"
+            "Treat the trainer's advice as the plan. Build your suggestions around it, refer to it when it is "
+            "relevant (\"as your trainer suggested ...\") and never contradict it. If the data shows it is not "
+            "working, say so kindly and suggest the athlete talk it over with their trainer.")
+
+
+def system_prompt(lang: str | None = None, advice: list[str] | None = None) -> str:
+    return _with_trainer_advice(SYSTEM_PROMPT.replace("{language}", _language_name(lang)), advice)
+
+
+def chat_system_prompt(lang: str | None = None, advice: list[str] | None = None) -> str:
+    return _with_trainer_advice(CHAT_SYSTEM_PROMPT.replace("{language}", _language_name(lang)), advice)
 
 
 SUBMIT_TOOL = {
@@ -424,7 +443,7 @@ def _answer_tool_calls(convo, tools: CoachTools, calls) -> None:
 
 def run_agent(provider: Provider, tools: CoachTools, task: str, lang: str | None = None) -> dict[str, Any]:
     """Drive the tool-use loop until the model calls submit_report; returns its arguments."""
-    convo = provider.start(system_prompt(lang), task, TOOL_DEFINITIONS + [SUBMIT_TOOL])
+    convo = provider.start(system_prompt(lang, trainer_advice(tools.user_id)), task, TOOL_DEFINITIONS + [SUBMIT_TOOL])
     nudges = 0
     for _turn in range(MAX_TURNS):
         reply = convo.send()
@@ -444,7 +463,8 @@ def run_agent(provider: Provider, tools: CoachTools, task: str, lang: str | None
 def run_chat(provider: Provider, tools: CoachTools, history: list[dict[str, str]], message: str,
              lang: str | None = None) -> str:
     """One chat turn: let the model use the tools, then return its text answer."""
-    convo = provider.start(chat_system_prompt(lang), message, TOOL_DEFINITIONS + [LATEST_ANALYSIS_TOOL], history)
+    convo = provider.start(chat_system_prompt(lang, trainer_advice(tools.user_id)), message,
+                           TOOL_DEFINITIONS + [LATEST_ANALYSIS_TOOL], history)
     nudged = False
     for _turn in range(MAX_TURNS):
         reply = convo.send()
@@ -582,6 +602,7 @@ def generate_coach_report(user_id: int, days: int = 7, provider: Provider | None
             data["notice"] = _("%(coach)s is unavailable right now, so this is a basic automatic analysis.",
                                coach=_("Zernia"))
 
+    data["lang"] = lang  # the language the report text is written in
     report = CoachReport(user_id=user_id, days=days, engine=engine[:40], grade=data["grade"],
                          summary=data["summary"] or "—", payload=json.dumps(data, ensure_ascii=False))
     db.session.add(report)

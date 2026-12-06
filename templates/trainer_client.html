@@ -16,57 +16,58 @@
 
   {# ---------- Header ---------- #}
   <div class="flex items-center gap-4 mb-5">
-    <span class="inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-700 text-2xl font-semibold uppercase text-white">{{ client.email[:1] }}</span>
+    <span class="inline-flex h-16 w-16 shrink-0 items-center justify-center rounded bg-fg font-display text-[40px] text-canvas">{{ client.email[:1]|upper }}</span>
     <div class="min-w-0">
-      <h1 class="truncate text-[22px] sm:text-[28px] font-bold tracking-tight">{{ client.email }}</h1>
-      <p class="text-[15px] text-fg-muted tabular-nums">
-        {% if profile %}{{ _('%(n)s kg', n=profile.weight or '—') }} · {{ _('%(n)s cm', n=profile.height or '—') }} · {% else %}{{ _('No profile') }} · {% endif %}{{ today|ldate }}
+      <h1 class="truncate break-words min-w-0 text-[22px] sm:text-[28px] font-semibold">{{ client.email }}</h1>
+      <p class="mt-1 flex flex-wrap gap-x-4 text-[15px] text-fg-muted tabular-nums">
+        {% if profile %}<span class="font-mono">{{ _('%(n)s kg', n=profile.weight or '—') }}</span><span class="font-mono">{{ _('%(n)s cm', n=profile.height or '—') }}</span>{% else %}<span>{{ _('No profile') }}</span>{% endif %}<span>{{ today|ldate }}</span>
       </p>
     </div>
   </div>
 
   {# ---------- Today's numbers ---------- #}
-  <div class="grid grid-cols-4 gap-2 sm:gap-3 mb-6">
-    {% for label, value, unit, color in [
-      (_('Calories'), "%.0f"|format(summary.calories), _('kcal'), 'text-kcal'),
-      (_('Protein'), "%.0f"|format(summary.proteins), _('g'), 'text-sky-600 dark:text-sky-400'),
-      (_('Fat'), "%.0f"|format(summary.fats), _('g'), 'text-amber-600 dark:text-amber-400'),
-      (_('Carbs'), "%.0f"|format(summary.carbs), _('g'), 'text-indigo-600 dark:text-indigo-400'),
+  <dl class="well grid grid-cols-2 sm:grid-cols-4">
+    {% for label, value, unit in [
+      (_('Calories'), "%.0f"|format(summary.calories), _('kcal')),
+      (_('Protein'), "%.0f"|format(summary.proteins), _('g')),
+      (_('Fat'), "%.0f"|format(summary.fats), _('g')),
+      (_('Carbs'), "%.0f"|format(summary.carbs), _('g')),
     ] %}
-    <div class="{{ ui.card }} px-2 sm:px-4 py-3 text-center sm:text-left">
-      <p class="text-[20px] sm:text-[26px] leading-none font-bold tracking-tight tabular-nums {{ color }}">{{ value }}</p>
-      <p class="mt-1.5 text-[11px] sm:text-[12px] font-medium text-fg-muted">{{ label }}{% if unit %}, {{ unit }}{% endif %}</p>
+    <div class="px-5 py-3 {{ 'border-l border-line' if loop.index is even else '' }} {{ 'sm:border-l sm:border-line border-t sm:border-t-0 border-line' if loop.index == 3 else '' }} {{ 'border-t sm:border-t-0 border-line' if loop.index == 4 else '' }}">
+      <dt class="text-[13px] font-medium text-fg-muted">{{ label }}{% if unit %}, {{ unit }}{% endif %}</dt>
+      <dd class="mt-1 figure text-[44px]">{{ value }}</dd>
     </div>
     {% endfor %}
-  </div>
+  </dl>
 
   {# ---------- Habits (read-only) ---------- #}
-  <dl class="grid grid-cols-3 gap-2 sm:gap-3 -mt-3 mb-6">
-    <div class="{{ ui.card }} px-2 sm:px-4 py-3 text-center sm:text-left">
-      <dt class="text-[11px] sm:text-[12px] font-medium text-fg-muted">{{ _('Logging streak') }}</dt>
-      <dd class="mt-1 text-[17px] sm:text-[20px] font-bold tabular-nums">{{ streak.current }} <span class="text-[12px] font-medium text-fg-muted">{{ 'day' if streak.current == 1 else 'days' }}</span></dd>
+  <dl class="grid grid-cols-3 border-b border-line bg-surface mb-6 rounded-b">
+    <div class="px-4 py-3 border-t border-line">
+      <dt class="text-[13px] font-medium text-fg-muted">{{ _('Logging streak') }}</dt>
+      <dd class="mt-1"><span class="font-mono text-[20px] tabular-nums">{{ streak.current }}</span> <span class="text-[13px] text-fg-muted">{{ 'day' if streak.current == 1 else 'days' }}</span></dd>
     </div>
-    <div class="{{ ui.card }} px-2 sm:px-4 py-3 text-center sm:text-left">
-      <dt class="text-[11px] sm:text-[12px] font-medium text-fg-muted">{{ _('Water today') }}</dt>
-      <dd class="mt-1 text-[17px] sm:text-[20px] font-bold tabular-nums text-sky-600 dark:text-sky-400">{{ water.total|numberformat }} <span class="text-[12px] font-medium text-fg-muted">/ {{ _('%(n)s ml', n=water.goal|numberformat) }}</span></dd>
+    <div class="px-4 py-3 border-t border-l border-line">
+      <dt class="text-[13px] font-medium text-fg-muted">{{ _('Water today') }}</dt>
+      <dd class="mt-1"><span class="font-mono text-[20px] tabular-nums">{{ water.total|numberformat }}</span> <span class="text-[13px] text-fg-muted">/ {{ _('%(n)s ml', n=water.goal|numberformat) }}</span></dd>
     </div>
-    <div class="{{ ui.card }} px-2 sm:px-4 py-3 text-center sm:text-left">
-      <dt class="text-[11px] sm:text-[12px] font-medium text-fg-muted">{{ _('Last weigh-in') }}</dt>
-      <dd class="mt-1 text-[17px] sm:text-[20px] font-bold tabular-nums">
-        {% if weight_log %}{{ weight_log.weight }} <span class="text-[12px] font-medium text-fg-muted">{{ _('kg') }}<span class="hidden sm:inline"> · {{ weight_log.date|ldate }}{% if weight_log.change_7d is not none %} · {{ _('%(n)s vs wk ago', n='%+.1f'|format(weight_log.change_7d)) }}{% endif %}</span></span>
+    <div class="px-4 py-3 border-t border-l border-line">
+      <dt class="text-[13px] font-medium text-fg-muted">{{ _('Last weigh-in') }}</dt>
+      <dd class="mt-1">
+        {% if weight_log %}<span class="font-mono text-[20px] tabular-nums">{{ weight_log.weight }}</span> <span class="text-[13px] text-fg-muted">{{ _('kg') }}</span>
+        <span class="hidden sm:block text-[13px] text-fg-muted">{{ weight_log.date|ldate }}</span>{% if weight_log.change_7d is not none %}<span class="hidden sm:block font-mono text-[13px] text-fg-muted">{{ _('%(n)s vs wk ago', n='%+.1f'|format(weight_log.change_7d)) }}</span>{% endif %}
         {% else %}<span class="text-[15px] font-medium text-fg-muted">—</span>{% endif %}
       </dd>
     </div>
   </dl>
 
   {# ---------- Segmented control ---------- #}
-  <div data-segments role="tablist" aria-label="{{ _('Client sections') }}" class="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 max-w-sm">
+  <div data-segments role="tablist" aria-label="{{ _('Client sections') }}" class="mb-5 grid grid-cols-2 border-b-2 border-rule max-w-sm">
     <button type="button" role="tab" data-segment="log" aria-selected="true"
-            class="press h-9 rounded-lg text-[14px] font-semibold text-fg-muted aria-selected:bg-surface aria-selected:text-fg aria-selected:shadow-sm">{{ _('Food log') }}</button>
+            class="press -mb-0.5 h-11 border-b-4 border-transparent text-[14px] font-medium text-fg-muted hover:text-fg aria-selected:border-primary aria-selected:text-fg">{{ _('Food log') }}</button>
     <button type="button" role="tab" data-segment="coaching" aria-selected="false"
-            class="press relative h-9 rounded-lg text-[14px] font-semibold text-fg-muted aria-selected:bg-surface aria-selected:text-fg aria-selected:shadow-sm">
+            class="press relative -mb-0.5 h-11 whitespace-nowrap border-b-4 border-transparent text-[14px] font-medium text-fg-muted hover:text-fg aria-selected:border-primary aria-selected:text-fg">
       {{ _('Coaching') }}
-      {% if pending_recommendations %}<span class="ml-1 inline-flex min-w-[18px] h-[18px] px-1 items-center justify-center rounded-full bg-red-500 text-[11px] text-white align-middle">{{ pending_recommendations|length }}</span>{% endif %}
+      {% if pending_recommendations %}<span class="ml-1 inline-flex min-w-[18px] h-[18px] px-1 items-center justify-center rounded-sm bg-error text-[11px] text-canvas align-middle">{{ pending_recommendations|length }}</span>{% endif %}
     </button>
   </div>
 
@@ -80,9 +81,9 @@
         <div class="{{ ui.list_row }}">
           <div class="min-w-0 flex-1">
             <p class="truncate text-[15px] font-medium">{{ log.product.local_name }}</p>
-            <p class="text-[13px] text-fg-muted">{{ _('%(n)s g', n=log.portion_grams) }}</p>
+            <p class="font-mono text-[13px] text-fg-muted tabular-nums">{{ _('%(n)s g', n='%g'|format(log.portion_grams|float)) }}</p>
           </div>
-          <p class="shrink-0 text-[15px] font-semibold tabular-nums">{{ "%.0f"|format(log.calories) }} <span class="text-xs font-medium text-fg-muted">{{ _('kcal') }}</span></p>
+          <p class="shrink-0 font-mono text-[15px] tabular-nums">{{ "%.0f"|format(log.calories) }} <span class="font-sans text-[13px] text-fg-muted">{{ _('kcal') }}</span></p>
         </div>
         {% endfor %}
       </div>
@@ -98,7 +99,7 @@
         {% for item in micronutrient_totals[:5] %}
         <div class="{{ ui.list_row }}">
           <span class="flex-1 text-[15px]">{{ item.name }}</span>
-          <span class="text-[15px] font-semibold tabular-nums">{{ item.total }}</span>
+          <span class="font-mono text-[15px] tabular-nums">{{ item.total }}</span>
           <span class="w-10 text-[13px] text-fg-muted">{{ item.unit }}</span>
         </div>
         {% endfor %}
@@ -111,48 +112,18 @@
 
   {# ============================================================ COACHING #}
   <div data-segment-panel="coaching" role="tabpanel" hidden class="space-y-6">
-    {% if coach_report %}
-    <section aria-labelledby="coach-heading">
-      <h2 id="coach-heading" class="{{ ui.section_title }}">{{ _('Latest analysis by %(coach)s · seen by the athlete', coach=coach_name) }}</h2>
-      {{ coach.report_body(coach_report, today.isoformat(), can_log=false) }}
-    </section>
-    {% endif %}
-
-    {% if pending_recommendations %}
-    <section aria-labelledby="pending-heading">
-      <h2 id="pending-heading" class="{{ ui.section_title }}">{{ _('Awaiting approval') }} · {{ pending_recommendations|length }}</h2>
-      <ul class="space-y-3">
-        {% for rec in pending_recommendations %}
-        {% set is_ai = rec.content.startswith('[AI') %}
-        <li class="{{ ui.card }} p-4">
-          <form method="post" action="/trainer/recommendation/approve/{{ rec.id }}" class="space-y-3">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <label for="pending-{{ rec.id }}" class="{{ ui.badge }} {{ 'bg-violet-500/15 text-violet-700 dark:text-violet-300' if is_ai else 'bg-surface-2 text-fg-muted' }}">
-              {{ _('AI suggestion · edit before approving') if is_ai else _('Athlete / system') }}
-            </label>
-            <textarea id="pending-{{ rec.id }}" name="content" rows="3" required class="{{ ui.textarea }}">{{ rec.content }}</textarea>
-            <button type="submit" class="{{ ui.btn_primary }} w-full sm:w-auto">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
-              {{ _('Approve') }}
-            </button>
-          </form>
-        </li>
-        {% endfor %}
-      </ul>
-    </section>
-    {% endif %}
-
+    {# ---------- Write advice: the athlete sees it at once, Zernia builds on it ---------- #}
     <section aria-labelledby="send-heading">
       <h2 id="send-heading" class="{{ ui.section_title }}">{{ _('New recommendation') }}</h2>
-      <form method="post" action="{{ url_for('send_recommendation', client_id=client.id) }}" class="{{ ui.card }} p-3">
+      <form method="post" action="{{ url_for('send_recommendation', client_id=client.id) }}" class="{{ ui.card }} p-4">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label for="rec-content" class="sr-only">{{ _('Recommendation') }}</label>
         <textarea id="rec-content" name="content" rows="4" required
                   placeholder="{{ _('e.g. Increase protein at breakfast and add more leafy greens for iron.') }}"
-                  class="w-full resize-none rounded-xl bg-transparent px-2 py-2 text-base sm:text-[15px] text-fg placeholder:text-fg-subtle outline-none"></textarea>
-        <div class="flex items-center justify-between gap-3 border-t border-line pt-3 px-1">
-          <p class="text-[13px] text-fg-muted">{{ _("Appears on the athlete's Coach tab.") }}</p>
-          <button type="submit" class="{{ ui.btn_primary }} shrink-0 !h-10 !rounded-full !px-4">
+                  class="{{ ui.textarea }}"></textarea>
+        <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p class="text-[13px] text-fg-muted">{{ _("Appears at the top of the athlete's Coach tab. %(coach)s takes it into account.", coach=coach_name) }}</p>
+          <button type="submit" class="{{ ui.btn_primary }} shrink-0 !px-4">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 12 3.269 3.125A59.769 59.769 0 0 1 21.485 12 59.768 59.768 0 0 1 3.27 20.875L5.999 12Zm0 0h7.5"/></svg>
             {{ _('Send') }}
           </button>
@@ -160,24 +131,54 @@
       </form>
     </section>
 
+    {# ---------- What the athlete did with it ---------- #}
     {% if recent_recommendations %}
-    <section aria-labelledby="approved-heading">
-      <h2 id="approved-heading" class="{{ ui.section_title }}">{{ _('Approved') }}</h2>
+    {% set status_labels = {'sent': _('Sent'), 'pending': _('Sent'), 'approved': _('Sent'), 'read': _('Read'), 'done': _('Done')} %}
+    <section aria-labelledby="sent-heading">
+      <h2 id="sent-heading" class="{{ ui.section_title }}">{{ _('Your advice') }}</h2>
       <ul class="{{ ui.list }}">
         {% for rec in recent_recommendations %}
-        <li class="px-4 py-3.5">
-          <p class="text-[15px] leading-relaxed">{{ rec.content }}</p>
-          <span class="mt-2 {{ ui.badge }} bg-primary/10 text-primary capitalize">{{ rec.status }}</span>
+        <li class="flex items-start gap-4 px-4 py-3.5">
+          <div class="min-w-0 flex-1">
+            <p class="text-[13px] text-fg-muted">{{ rec.sent_at|ldate }}</p>
+            <p class="mt-1 max-w-[65ch] text-[15px] leading-relaxed {{ 'text-fg-muted' if rec.status == 'done' else '' }}">{{ rec.content }}</p>
+          </div>
+          <span class="{{ ui.badge }} shrink-0 {{ 'bg-primary text-on-primary' if rec.status == 'done' else ('bg-surface-2 text-fg' if rec.status == 'read' else 'bg-canvas text-fg-muted') }}">{{ status_labels.get(rec.status, rec.status) }}</span>
         </li>
         {% endfor %}
       </ul>
     </section>
     {% endif %}
 
+    {% if pending_recommendations %}
+    <section aria-labelledby="pending-heading">
+      <h2 id="pending-heading" class="{{ ui.section_title }}">{{ _('Awaiting approval') }} ({{ pending_recommendations|length }})</h2>
+      <ul class="space-y-3">
+        {% for rec in pending_recommendations %}
+        <li class="{{ ui.card }} p-4">
+          <form method="post" action="/trainer/recommendation/approve/{{ rec.id }}" class="space-y-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="pending-{{ rec.id }}" class="{{ ui.badge }} bg-primary text-on-primary">{{ _('AI suggestion · edit before approving') }}</label>
+            <textarea id="pending-{{ rec.id }}" name="content" rows="3" required class="{{ ui.textarea }}">{{ rec.content }}</textarea>
+            <button type="submit" class="{{ ui.btn_primary }} w-full sm:w-auto">{{ _('Approve') }}</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if coach_report %}
+    <section aria-labelledby="coach-heading">
+      <h2 id="coach-heading" class="{{ ui.section_title }}">{{ _('Latest analysis by %(coach)s · seen by the athlete', coach=coach_name) }}</h2>
+      {{ coach.report_body(coach_report, today.isoformat(), can_log=false) }}
+    </section>
+    {% endif %}
+
     <form method="post" action="{{ url_for('trainer_unlink_client', client_id=client.id) }}"
           data-confirm="{{ _('Remove this athlete from your list? They can reconnect with a new code.') }}" data-confirm-action="{{ _('Remove athlete') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button type="submit" class="{{ ui.btn_ghost }} w-full !text-red-600 dark:!text-red-400">{{ _('Remove athlete') }}</button>
+      <button type="submit" class="{{ ui.btn_ghost }} w-full whitespace-nowrap !text-error hover:!bg-error/10">{{ _('Remove athlete') }}</button>
     </form>
   </div>
 </div>

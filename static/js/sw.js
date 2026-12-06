@@ -2,7 +2,7 @@
    Pages: network-first, fall back to the last saved copy, then to the offline screen.
    Static files and CDN scripts: stale-while-revalidate.
    POST requests are never touched. Saved pages are wiped on sign-out. */
-const VERSION = 'v8';  // bump to refresh cached app files on installed PWAs
+const VERSION = 'v10';  // bump to refresh cached app files on installed PWAs
 const STATIC_CACHE = `static-${VERSION}`;
 const PAGES_CACHE = `pages-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
@@ -15,6 +15,10 @@ const PRECACHE = [
   '/static/manifest.webmanifest',
   '/static/icons/icon-192.png',
   '/static/icons/apple-touch-icon.png',
+  '/static/fonts/fira-sans-extra-condensed-v11-cyrillic_latin-800.woff2',
+  '/static/fonts/onest-v11-cyrillic_latin-regular.woff2',
+  '/static/fonts/onest-v11-cyrillic_latin-500.woff2',
+  '/static/fonts/jetbrains-mono-v24-cyrillic_latin-500.woff2',
 ];
 const CDN_HOSTS = ['cdn.tailwindcss.com', 'cdn.jsdelivr.net'];
 const NO_CACHE_PAGES = ['/login', '/register', '/logout'];

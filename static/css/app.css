@@ -1,25 +1,74 @@
-/* ==========================================================================
-   Nutrition & Workout — native-like app design system
-   Tokens are RGB channels so Tailwind opacity modifiers work: rgb(var(--x) / a)
-   Theme: System / Light / Dark (html.dark), chosen in the app and stored per device.
-   ========================================================================== */
-:root {
-  --canvas: 245 245 247;
-  --surface: 255 255 255;
-  --surface-2: 242 242 247;
-  --line: 229 231 235;
-  --fg: 15 23 42;
-  --fg-muted: 100 116 139;
-  --fg-subtle: 148 163 184;
-  --primary: 4 120 87;
-  --primary-strong: 6 95 70;
-  --on-primary: 255 255 255;
-  --energy: 194 65 12;
-  --on-energy: 255 255 255;
-  --chrome: 15 23 42;
+/* Hallmark · shape: app screen · genre: editorial · theme: Sport (deal 1/3, seed nutrition-training-tracker-app-16d9·fe6d445f·2026-12-06·r0) · redesign: full
+ * nav: kept (sidebar on desktop, tab bar on phone) · signature: today's figures as a results sheet, kcal set in condensed display · states: empty, disabled, error, loading (submit)
+ * axes: light/display-condensed/chromatic-volt · posture: restrained · modes: light+dark · contrast: pass · macros: three muted hues at the owner's request · faces: Fira Sans Extra Condensed / Onest / JetBrains Mono (Cyrillic stand-ins for Saira Condensed / Albert Sans) · v2.0.0 */
+/* Hallmark · pre-emit critique: P3 H3 E3 S4 R4 V3 · weakest: E (the AI coach had its own violet world), coach surfaces now take the ink band and the volt mark like every other screen */
+/* Hallmark · waive 76: #photoPreview gets its src from the photo the user picks · waive 28b: #scanVideo and #trainerScanVideo are live camera streams with nothing to post · waive 39b: food-picker rows (60px) are whole-row radio targets, not buttons · waive data-viz donut: the owner keeps the macro donut in Insights · waive data-viz one y-axis: the owner wants calories (left, kcal) and weight (right, kg) on one trend chart; both axes are titled with their unit · waive 63 on log_food: « » are Ukrainian quotation marks, not arrows · waive 63 on the dashboard's "Copy yesterday · N items" button: tests pin that label (tests/test_fast_logging.py) */
+/* Hallmark · dropped the login preview card (1620 kcal, 82%, 64%, 71%) · 46a names invented figures · "Eat smarter. Train better." kept word for word above the h1, now text rather than a heading · grams print without trailing zeros (200.00 g to 200 g) */
 
-  --shadow-card: 0 1px 2px rgb(15 23 42 / .04), 0 4px 16px rgb(15 23 42 / .06);
-  --shadow-float: 0 10px 40px rgb(15 23 42 / .18);
+/* ==========================================================================
+   Kolos design system (Hallmark Sport). Tokens are RGB channels so Tailwind
+   opacity modifiers work: rgb(var(--x) / a). Light by default, html.dark for dark.
+   Volt (--primary) is only ever a fill under ink; text links use --link.
+   ========================================================================== */
+@font-face { font-family: "Fira Sans Extra Condensed"; font-style: normal; font-weight: 800; font-display: swap;
+  src: url("../fonts/fira-sans-extra-condensed-v11-cyrillic_latin-800.woff2") format("woff2"); }
+@font-face { font-family: "Onest"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("../fonts/onest-v11-cyrillic_latin-regular.woff2") format("woff2"); }
+@font-face { font-family: "Onest"; font-style: normal; font-weight: 500; font-display: swap;
+  src: url("../fonts/onest-v11-cyrillic_latin-500.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 500; font-display: swap;
+  src: url("../fonts/jetbrains-mono-v24-cyrillic_latin-500.woff2") format("woff2"); }
+
+:root {
+  /* Sport: cool concrete paper, blue-black ink, one volt fill (OKLCH source in the comments) */
+  --canvas: 246 249 252;          /* paper   oklch(98% .005 250) */
+  --surface: 237 240 244;         /* paper-2 oklch(95.5% .006 250): a well */
+  --surface-2: 223 227 231;       /* paper-3 oklch(91.5% .007 250) */
+  --line: 202 206 211;            /* hairline rule */
+  --field: 114 124 134;           /* input edge, 3.7:1 on a well */
+  --rule-2: 39 62 92;             /* the bar rule */
+  --fg: 0 8 46;                   /* ink oklch(16% .08 260) */
+  --fg-muted: 80 89 99;
+  --fg-subtle: 110 117 125;
+  --primary: 200 233 40;          /* volt oklch(88% .2 120), a fill only */
+  --primary-strong: 181 221 22;
+  --on-primary: 0 8 46;
+  --link: 65 104 0;               /* deep volt for text, 6.2:1 */
+  --focus: 65 104 0;
+  --energy: 7 26 54;              /* ink-2 band */
+  --on-energy: 246 249 252;
+  --error: 183 25 28;
+  --chrome: 0 8 46;               /* the ink band behind the sidebar */
+  --on-chrome: 238 242 247;
+  --on-chrome-muted: 158 172 190;
+  /* Figures: kcal in ink; the macros three muted hues, each 3:1 or more on its track */
+  --kcal: 0 8 46;
+  --protein: 4 53 116;            /* ink blue  oklch(34% .12 258) */
+  --fat: 175 113 0;               /* ochre     oklch(60% .13 72) */
+  --carbs: 66 122 23;             /* deep volt oklch(52% .14 135) */
+  --track: 223 227 231;
+  --plate: 255 255 255;           /* a QR code always sits on white, in both modes */
+  /* Nutri-Score A to E, the official palette (D and E darkened ink for contrast) */
+  --grade-a: 3 129 65;    --grade-a-ink: 246 249 252;
+  --grade-b: 133 187 47;  --grade-b-ink: 23 36 5;
+  --grade-c: 254 203 2;   --grade-c-ink: 58 46 0;
+  --grade-d: 238 129 0;   --grade-d-ink: 43 22 0;
+  --grade-e: 211 56 14;   --grade-e-ink: 246 249 252;
+
+  --font-display: "Fira Sans Extra Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Onest", ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: "JetBrains Mono", ui-monospace, monospace;
+  --display-weight: 800;
+  --tracking-display: -0.005em;
+  --radius-card: 4px;
+  --rule-hair: 1px;
+  --rule-bar: 2px;
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --shadow-card: none;
+  --shadow-float: 0 12px 32px rgb(var(--fg) / .16);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --tabbar-h: 64px;
@@ -28,21 +77,35 @@
 }
 
 html.dark {
-  --canvas: 0 0 0;
-  --surface: 28 28 30;
-  --surface-2: 44 44 46;
-  --line: 56 56 58;
-  --fg: 245 245 247;
-  --fg-muted: 152 152 159;
-  --fg-subtle: 110 110 115;
-  --primary: 52 211 153;
-  --primary-strong: 110 231 183;
-  --on-primary: 2 44 34;
-  --energy: 251 146 60;
-  --on-energy: 67 20 7;
+  /* Parity, never inversion: same hues, paper L15, ink L95, wells lighter than the ground */
+  --canvas: 8 11 16;
+  --surface: 16 20 26;
+  --surface-2: 25 29 36;
+  --line: 41 46 53;
+  --field: 103 111 122;
+  --rule-2: 177 191 209;
+  --fg: 235 239 244;
+  --fg-muted: 164 172 180;
+  --fg-subtle: 128 135 143;
+  --primary: 208 238 95;
+  --primary-strong: 223 249 138;
+  --on-primary: 0 8 46;
+  --link: 197 233 92;
+  --focus: 197 233 92;
+  --energy: 224 229 235;
+  --on-energy: 8 11 16;
+  --error: 242 113 106;
+  --chrome: 3 5 8;
+  --on-chrome: 235 239 244;
+  --on-chrome-muted: 156 165 177;
+  --kcal: 235 239 244;
+  --protein: 127 182 238;
+  --fat: 233 180 82;
+  --carbs: 155 210 91;
+  --track: 32 36 43;
 
-  --shadow-card: 0 0 0 1px rgb(255 255 255 / .04);
-  --shadow-float: 0 12px 48px rgb(0 0 0 / .6);
+  --shadow-card: none;
+  --shadow-float: 0 0 0 1px rgb(var(--line));
   color-scheme: dark;
 }
 
@@ -50,6 +113,7 @@ html.dark {
 /* `hidden` must win over display utilities such as .flex / .grid */
 [hidden] { display: none !important; }
 
+html, body { overflow-x: clip; }
 html {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
@@ -57,27 +121,46 @@ html {
 }
 body {
   overscroll-behavior-y: none;
-  font-feature-settings: "tnum" 0;
+  font-family: var(--font-body);
+  line-height: 1.5;
+  caret-color: rgb(var(--link));
 }
+html.dark body { font-weight: 400; }
+::selection { background: rgb(var(--primary)); color: rgb(var(--on-primary)); }
 a, button, input, select, textarea, label { touch-action: manipulation; }
+
+/* The display face: condensed, upright, set at 800. Heads add `uppercase` themselves. */
+.font-display { font-weight: var(--display-weight); letter-spacing: var(--tracking-display); font-synthesis: none; }
+h1, h2, h3 { overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+.figure { font-family: var(--font-display); font-weight: var(--display-weight); font-variant-numeric: tabular-nums; line-height: .9; }
+.tabular-nums, .num { font-variant-numeric: tabular-nums; }
+strong, b { font-weight: 500; }  /* Onest ships 400 and 500; never a synthesised bold */
 
 /* Native apps do not select chrome text on long-press */
 .app-chrome { -webkit-user-select: none; user-select: none; }
 
 :focus-visible {
-  outline: 2px solid rgb(var(--primary));
+  outline: 2px solid rgb(var(--focus));
   outline-offset: 2px;
-  border-radius: 10px;
 }
-.app-sidebar :focus-visible { outline-color: #34D399; }
+.app-sidebar :focus-visible { outline-color: rgb(var(--primary)); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: -1px; }
 
 button:not(:disabled), a[href], [role="button"], label[for] { cursor: pointer; }
+button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; opacity: .55; }
+
+/* Rules, never boxed cards: a well opens under the bar rule */
+.well { background: rgb(var(--surface)); border-top: var(--rule-bar) solid rgb(var(--rule-2)); border-radius: 0 0 var(--radius-card) var(--radius-card); }
+.rule-bar { border-top: var(--rule-bar) solid rgb(var(--rule-2)); }
+
+/* Visually hidden radios and checkboxes hand their focus ring to the control drawn beside them */
+input.peer:focus-visible + span { outline: 2px solid rgb(var(--focus)); outline-offset: 2px; }
 
 /* Press feedback — touch devices get scale+dim instead of hover */
 .press, button:not(:disabled) {
-  transition: background-color .15s ease, color .15s ease, opacity .15s ease, transform .12s ease, box-shadow .15s ease;
+  transition: background-color var(--dur-micro) ease, color var(--dur-micro) ease, opacity var(--dur-micro) ease, transform var(--dur-micro) ease;
 }
-.press:active, button:not(:disabled):active { transform: scale(.97); }
+.press:active, button:not(:disabled):active { transform: scale(.98); }
 @media (hover: none) {
   .press:active { opacity: .7; }
 }
@@ -92,8 +175,9 @@ button:not(:disabled), a[href], [role="button"], label[for] { cursor: pointer; }
   padding-top: var(--safe-top);
   view-transition-name: appbar;
 }
-.app-bar .app-bar-title { opacity: 0; transform: translateY(4px); transition: opacity .2s ease, transform .2s ease; }
-.app-bar.is-collapsed .app-bar-title { opacity: 1; transform: none; }
+/* Hidden only once the script runs (html.js); without it the bar title stays visible */
+html.js .app-bar .app-bar-title { opacity: 0; transform: translateY(4px); transition: opacity var(--dur-short) ease, transform var(--dur-short) ease; }
+html.js .app-bar.is-collapsed .app-bar-title { opacity: 1; transform: none; }
 .app-bar::after {
   content: "";
   position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
@@ -171,7 +255,7 @@ html.js[data-view-active="coach"]    [data-view="coach"] {
 .sheet[hidden] { display: none; }
 .sheet-backdrop {
   position: absolute; inset: 0;
-  background: rgb(0 0 0 / .4);
+  background: rgb(var(--chrome) / .45);
   opacity: 0; transition: opacity .25s ease;
 }
 .sheet-panel {
@@ -180,7 +264,7 @@ html.js[data-view-active="coach"]    [data-view="coach"] {
   display: flex; flex-direction: column;
   background: rgb(var(--surface));
   color: rgb(var(--fg));
-  border-radius: 24px 24px 0 0;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
   box-shadow: var(--shadow-float);
   padding-bottom: var(--safe-bottom);
   transform: translateY(100%);
@@ -200,8 +284,8 @@ html.js[data-view-active="coach"]    [data-view="coach"] {
 @media (min-width: 640px) {
   .sheet-panel {
     left: 50%; right: auto; bottom: auto; top: 50%;
-    width: min(560px, calc(100vw - 32px));
-    border-radius: 24px;
+    width: min(560px, calc(100% - 32px));
+    border-radius: var(--radius-card);
     padding-bottom: 0;
     transform: translate(-50%, -46%) scale(.98);
     opacity: 0;
@@ -213,12 +297,11 @@ html.js[data-view-active="coach"]    [data-view="coach"] {
 
 /* Action sheet (iOS style confirm) */
 .action-sheet .sheet-panel { background: transparent; box-shadow: none; padding: 0 8px calc(8px + var(--safe-bottom)); }
-@media (min-width: 640px) { .action-sheet .sheet-panel { width: min(400px, calc(100vw - 32px)); padding: 0; } }
+@media (min-width: 640px) { .action-sheet .sheet-panel { width: min(400px, calc(100% - 32px)); padding: 0; } }
 .action-group {
-  background: rgb(var(--surface) / .92);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border-radius: 14px;
+  background: rgb(var(--surface));
+  border-top: var(--rule-bar) solid rgb(var(--rule-2));
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
   overflow: hidden;
 }
 .action-btn {
@@ -244,33 +327,30 @@ html.js[data-view-active="coach"]    [data-view="coach"] {
   width: 100%; max-width: 24rem;
   display: flex; align-items: flex-start; gap: .75rem;
   padding: .875rem 1rem;
-  border-radius: 18px;
-  background: rgb(var(--surface) / .92);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  border-top: var(--rule-bar) solid rgb(var(--rule-2));
+  background: rgb(var(--surface));
   color: rgb(var(--fg));
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
   box-shadow: var(--shadow-float);
   animation: toast-in .32s cubic-bezier(.21, 1.02, .73, 1) both;
   touch-action: pan-x;
 }
 .toast.is-leaving { animation: toast-out .2s ease-in forwards; }
 .toast-icon {
-  flex-shrink: 0; width: 2rem; height: 2rem; border-radius: 9999px;
+  flex-shrink: 0; width: 2rem; height: 2rem; border-radius: var(--radius-card);
   display: flex; align-items: center; justify-content: center;
 }
-.toast--success .toast-icon { background: rgb(16 185 129 / .15); color: #059669; }
-.toast--error   .toast-icon { background: rgb(239 68 68 / .15);  color: #DC2626; }
-.toast--info    .toast-icon { background: rgb(59 130 246 / .15); color: #2563EB; }
-html.dark .toast--success .toast-icon { color: #34D399; }
-html.dark .toast--error   .toast-icon { color: #F87171; }
-html.dark .toast--info    .toast-icon { color: #60A5FA; }
+.toast--success .toast-icon { background: rgb(var(--primary)); color: rgb(var(--on-primary)); }
+.toast--error   .toast-icon { background: rgb(var(--error) / .12); color: rgb(var(--error)); }
+.toast--info    .toast-icon { background: rgb(var(--surface-2)); color: rgb(var(--fg)); }
+.toast--error { border-top-color: rgb(var(--error)); }
 .toast-progress {
   position: absolute; left: 1rem; right: 1rem; bottom: 0; height: 2px;
   border-radius: 2px; transform-origin: left; opacity: .5;
 }
-.toast--success .toast-progress { background: #10B981; }
-.toast--error   .toast-progress { background: #EF4444; }
-.toast--info    .toast-progress { background: #3B82F6; }
+.toast--success .toast-progress { background: rgb(var(--link)); }
+.toast--error   .toast-progress { background: rgb(var(--error)); }
+.toast--info    .toast-progress { background: rgb(var(--fg-muted)); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-12px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(-8px) scale(.96); } }
 @keyframes toast-progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
@@ -297,9 +377,9 @@ html.dark .toast--info    .toast-icon { color: #60A5FA; }
 .is-loading::after {
   content: "";
   position: absolute; left: 50%; top: 50%;
-  width: 18px; height: 18px; margin: -9px 0 0 -9px;
+  width: 16px; height: 16px; margin: -8px 0 0 -8px;
   border-radius: 50%;
-  border: 2px solid var(--spin-color, #fff);
+  border: 2px solid var(--spin-color, currentColor);
   border-right-color: transparent;
   animation: spin .7s linear infinite;
 }
@@ -322,7 +402,7 @@ html.dark .toast--info    .toast-icon { color: #60A5FA; }
 .coach-bubble ul { list-style: disc; }
 .coach-bubble ol { list-style: decimal; }
 .coach-bubble li + li { margin-top: .25rem; }
-.coach-bubble strong { font-weight: 600; }
+.coach-bubble strong { font-weight: 500; color: rgb(var(--fg)); }
 .typing-dot {
   width: 7px; height: 7px; border-radius: 9999px;
   background: rgb(var(--fg-subtle));
@@ -351,23 +431,23 @@ html.dark .toast--info    .toast-icon { color: #60A5FA; }
 /* ---------- Nutri-Score grade chip (A–E, official palette; D/E darkened for text contrast) ---------- */
 .grade-chip {
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-  width: 1.375rem; height: 1.375rem; border-radius: .4rem;
-  font-size: .75rem; font-weight: 800; line-height: 1; text-transform: uppercase;
+  width: 1.375rem; height: 1.375rem; border-radius: 2px;
+  font: var(--display-weight) .875rem/1 var(--font-display);
 }
-.grade-a { background: #038141; color: #fff; }
-.grade-b { background: #85BB2F; color: #172405; }
-.grade-c { background: #FECB02; color: #3A2E00; }
-.grade-d { background: #EE8100; color: #2B1600; }
-.grade-e { background: #D3380E; color: #fff; }
+.grade-a { background: rgb(var(--grade-a)); color: rgb(var(--grade-a-ink)); }
+.grade-b { background: rgb(var(--grade-b)); color: rgb(var(--grade-b-ink)); }
+.grade-c { background: rgb(var(--grade-c)); color: rgb(var(--grade-c-ink)); }
+.grade-d { background: rgb(var(--grade-d)); color: rgb(var(--grade-d-ink)); }
+.grade-e { background: rgb(var(--grade-e)); color: rgb(var(--grade-e-ink)); }
 .grade-unrated { background: rgb(var(--line)); color: rgb(var(--fg-muted)); }
 /* Predicted by the Kolos model rather than published by Open Food Facts */
 .grade-model { outline: 1.5px dashed rgb(var(--fg-muted)); outline-offset: 1.5px; }
 
 /* Field with a validation error (set by the server or the form scripts) */
 input[aria-invalid="true"]:not([type="radio"]):not([type="checkbox"]) {
-  border-color: rgb(220 38 38);
+  border-color: rgb(var(--error));
 }
 input[aria-invalid="true"]:not([type="radio"]):not([type="checkbox"]):focus {
-  border-color: rgb(220 38 38);
-  box-shadow: 0 0 0 4px rgb(220 38 38 / .15);
+  border-color: rgb(var(--error));
+  outline-color: rgb(var(--error));
 }

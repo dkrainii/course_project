@@ -1,41 +1,42 @@
 {#- Shared UI class strings. Usage: {% import '_ui.html' as ui %} then class="{{ ui.card }}"
     Colors use semantic tokens (surface, fg, primary…) that switch with the theme. -#}
 
-{#- Surfaces -#}
-{% set card = 'bg-surface text-fg rounded-card shadow-card' %}
+{#- Surfaces (Hallmark Sport: rules and paper steps, never boxed cards or shadows).
+    A well is the next paper step under the 2px bar rule; rows inside it part on hairlines. -#}
+{% set card = 'well text-fg' %}
 {% set card_header = 'px-5 sm:px-6 py-4 flex items-center justify-between gap-3 border-b border-line' %}
-{% set h1 = 'text-[28px] sm:text-3xl font-bold tracking-tight text-fg' %}
-{% set h2 = 'text-[17px] sm:text-lg font-semibold text-fg' %}
-{% set eyebrow = 'text-[13px] font-semibold uppercase tracking-wide text-fg-muted' %}
-{% set section_title = 'px-1 mb-2 text-[13px] font-semibold uppercase tracking-wide text-fg-muted' %}
-{% set back_link = 'inline-flex items-center gap-1 -ml-2 h-10 px-2 rounded-xl text-sm font-semibold text-primary hover:bg-primary/10' %}
+{% set h1 = 'break-words min-w-0 font-display uppercase text-[40px] sm:text-[48px] leading-[.92] text-fg' %}
+{% set h2 = 'break-words min-w-0 font-display uppercase text-[22px] sm:text-[24px] leading-none text-fg' %}
+{% set eyebrow = 'text-sm font-medium text-fg-muted' %}
+{% set section_title = 'break-words px-1 mb-2 text-sm font-medium text-fg-muted' %}
+{% set back_link = 'inline-flex items-center gap-1 -ml-2 h-10 px-2 rounded text-sm font-medium text-link hover:bg-surface-2' %}
 
-{#- Grouped list (iOS Settings style) -#}
-{% set list = 'bg-surface rounded-card shadow-card divide-y divide-line overflow-hidden' %}
+{#- Grouped list -#}
+{% set list = 'well divide-y divide-line overflow-hidden' %}
 {% set list_row = 'flex items-center gap-3 px-4 sm:px-5 min-h-[52px] py-2.5' %}
 
-{#- Forms (16px on mobile so iOS does not zoom on focus) -#}
+{#- Forms (16px on mobile so iOS does not zoom on focus). The edge is --field (3:1), the ring an outline. -#}
 {% set label = 'block text-sm font-medium text-fg mb-1.5' %}
-{% set input = 'w-full h-12 sm:h-11 rounded-xl border border-line bg-surface-2 px-3.5 text-base sm:text-sm text-fg placeholder:text-fg-subtle hover:border-fg-subtle/50 focus:bg-surface focus:border-primary focus:ring-4 focus:ring-primary/15 outline-none transition' %}
-{% set textarea = 'w-full rounded-xl border border-line bg-surface-2 px-3.5 py-3 text-base sm:text-sm text-fg placeholder:text-fg-subtle hover:border-fg-subtle/50 focus:bg-surface focus:border-primary focus:ring-4 focus:ring-primary/15 outline-none transition resize-none' %}
-{% set hint = 'mt-1.5 text-xs text-fg-muted' %}
+{% set input = 'w-full h-11 sm:h-10 rounded border border-field bg-canvas px-3 text-base sm:text-[15px] text-fg placeholder:text-fg-subtle hover:border-fg focus:border-fg disabled:opacity-55 transition-colors' %}
+{% set textarea = 'w-full rounded border border-field bg-canvas px-3 py-2.5 text-base sm:text-[15px] text-fg placeholder:text-fg-subtle hover:border-fg focus:border-fg disabled:opacity-55 transition-colors resize-none' %}
+{% set hint = 'mt-1.5 text-[13px] text-fg-muted' %}
 
-{#- Buttons -#}
-{% set btn_primary = 'press inline-flex items-center justify-center gap-2 h-12 sm:h-11 px-5 rounded-xl bg-primary text-on-primary text-[15px] sm:text-sm font-semibold shadow-sm hover:bg-primary-strong focus-visible:ring-4 focus-visible:ring-primary/30' %}
-{% set btn_secondary = 'press inline-flex items-center justify-center gap-2 h-12 sm:h-11 px-4 rounded-xl bg-surface-2 text-fg text-[15px] sm:text-sm font-semibold hover:bg-line' %}
-{% set btn_ghost = 'press inline-flex items-center justify-center gap-2 h-12 sm:h-11 px-4 rounded-xl text-[15px] sm:text-sm font-semibold text-fg-muted hover:bg-surface-2 hover:text-fg' %}
-{% set btn_accent = 'press inline-flex items-center justify-center gap-2 h-12 sm:h-11 px-5 rounded-xl bg-energy text-on-energy text-[15px] sm:text-sm font-semibold shadow-sm hover:opacity-90 focus-visible:ring-4 focus-visible:ring-energy/30' %}
-{% set btn_icon_danger = 'press inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-xl text-fg-subtle hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400' %}
+{#- Buttons: the volt block (ink on volt) and the ink-bordered one, both in the display face's capitals -#}
+{% set btn_primary = 'press inline-flex items-center justify-center gap-2 h-11 sm:h-10 px-5 rounded bg-primary text-on-primary font-display uppercase text-[18px] leading-none hover:bg-primary-strong active:bg-primary-strong disabled:opacity-55' %}
+{% set btn_secondary = 'press inline-flex items-center justify-center gap-2 h-11 sm:h-10 px-4 rounded border-2 border-fg text-fg font-display uppercase text-[18px] leading-none hover:bg-surface-2 active:bg-surface-2 disabled:opacity-55' %}
+{% set btn_ghost = 'press inline-flex items-center justify-center gap-2 h-11 sm:h-10 px-4 rounded text-[15px] font-medium text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-2 disabled:opacity-55' %}
+{% set btn_accent = 'press inline-flex items-center justify-center gap-2 h-11 sm:h-10 px-5 rounded bg-energy text-on-energy font-display uppercase text-[18px] leading-none hover:opacity-90 active:opacity-80 disabled:opacity-55' %}
+{% set btn_icon_danger = 'press inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded text-fg-subtle hover:bg-error/10 hover:text-error active:bg-error/15' %}
 
-{#- Badges (alpha tints work on light and dark) -#}
-{% set badge = 'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold' %}
+{#- Badges: sentence case, on a paper step -#}
+{% set badge = 'inline-flex items-center rounded px-2 py-1 text-[13px] font-medium' %}
 
 {#- Nutri-Score grade chip; a dashed outline marks a grade predicted by the Kolos model. -#}
 {% macro grade_chip(grade, source=none) -%}
 {% if grade -%}
 <span class="grade-chip grade-{{ grade }}{{ ' grade-model' if source == 'model' }}" role="img"
       aria-label="{{ _('Nutri-Score %(g)s (predicted by Kolos)', g=grade|upper) if source == 'model' else _('Nutri-Score %(g)s', g=grade|upper) }}"
-      title="{{ _('Nutri-Score %(g)s (predicted by Kolos)', g=grade|upper) if source == 'model' else _('Nutri-Score %(g)s', g=grade|upper) }}">{{ grade }}</span>
+      title="{{ _('Nutri-Score %(g)s (predicted by Kolos)', g=grade|upper) if source == 'model' else _('Nutri-Score %(g)s', g=grade|upper) }}">{{ grade|upper }}</span>
 {%- endif %}
 {%- endmacro %}
 
@@ -50,15 +51,15 @@
         data-confirm="{{ _('Delete “%(name)s”?', name=log.product.local_name) }}" data-confirm-action="{{ _('Delete entry') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="next" value="{{ next_url }}">
-    <button type="submit" data-no-confirm tabindex="-1" class="w-[88px] bg-red-500 text-white text-[15px] font-semibold">{{ _('Delete') }}</button>
+    <button type="submit" data-no-confirm tabindex="-1" class="w-[88px] bg-error text-canvas text-[15px] font-semibold">{{ _('Delete') }}</button>
   </form>
   <div class="swipe-content {{ list_row }} pr-2 sm:pr-3">
     {% set g = product_grade(log.product) %}{{ grade_chip(g[0], g[1]) }}
     <div class="min-w-0 flex-1">
       <p class="truncate text-[15px] font-medium">{{ log.product.local_name }}</p>
-      <p class="text-[13px] text-fg-muted tabular-nums">{{ _('%(n)s g', n=log.portion_grams) }}</p>
+      <p class="font-mono text-[13px] text-fg-muted tabular-nums">{{ _('%(n)s g', n='%g'|format(log.portion_grams|float)) }}</p>
     </div>
-    <p class="shrink-0 text-[15px] font-semibold tabular-nums">{{ "%.0f"|format(log.calories) }} <span class="text-xs font-medium text-fg-muted">{{ _('kcal') }}</span></p>
+    <p class="shrink-0 text-right font-mono text-[15px] tabular-nums">{{ "%.0f"|format(log.calories) }} <span class="font-sans text-[13px] text-fg-muted">{{ _('kcal') }}</span></p>
     <button type="submit" form="del-{{ log.id }}" title="{{ _('Delete') }}" aria-label="{{ _('Delete %(name)s', name=log.product.local_name) }}" class="pointer-only {{ btn_icon_danger }}">
       <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ trash_path }}"/></svg>
     </button>
@@ -74,20 +75,20 @@
   'moon': 'M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z',
 } %}
 <div role="radiogroup" aria-label="{{ _('Appearance') }}"
-     class="grid grid-cols-3 gap-1 rounded-xl p-1 {{ 'bg-white/5' if on_chrome else 'bg-surface-2' }}">
+     class="grid grid-cols-3 gap-1 rounded p-1 {{ 'bg-on-chrome/5' if on_chrome else 'bg-surface-2' }}">
   {% for key, label, ic in [('system', _('Auto'), 'auto'), ('light', _('Light'), 'sun'), ('dark', _('Dark'), 'moon')] %}
   <button type="button" role="radio" aria-checked="false" data-theme-set="{{ key }}"
-          class="press flex items-center justify-center gap-1.5 h-9 rounded-lg text-[13px] font-semibold
-                 {{ 'text-slate-400 hover:text-white aria-checked:bg-white/15 aria-checked:text-white' if on_chrome
-                    else 'text-fg-muted aria-checked:bg-surface aria-checked:text-fg aria-checked:shadow-sm' }}">
+          class="press flex items-center justify-center gap-1.5 h-9 rounded text-[13px] font-medium
+                 {{ 'text-on-chrome-muted hover:text-on-chrome aria-checked:bg-on-chrome/15 aria-checked:text-on-chrome' if on_chrome
+                    else 'text-fg-muted hover:text-fg aria-checked:bg-canvas aria-checked:text-fg' }}">
     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ paths[ic] }}"/></svg>{{ label }}
   </button>
   {% endfor %}
 </div>
 {%- endmacro %}
 
-{#- Zernia (Зернятко), the AI coach: a smiling grain with a sprout. White on the violet coach surfaces. -#}
-{% macro zernia_mark(cls='w-6 h-6', face='#6D28D9') -%}
+{#- Zernia (Зернятко), the AI coach: a smiling grain with a sprout, set in volt on the ink band. -#}
+{% macro zernia_mark(cls='w-6 h-6', face='rgb(var(--chrome))') -%}
 <svg class="{{ cls }}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
   <path d="M12 21.2c-3.1 0-5-2.6-5-6 0-3.3 2.3-5.9 5-6.9 2.7 1 5 3.6 5 6.9 0 3.4-1.9 6-5 6Z" fill="currentColor"/>
   <path d="M12 8.3V5.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
@@ -103,14 +104,14 @@
     Macros imported without context cannot see the page, so the caller passes the state in. -#}
 {% macro language_switch(current, languages, back, on_chrome=false) -%}
 <form method="post" action="{{ url_for('set_language') }}" aria-label="{{ _('Language') }}"
-      class="grid grid-cols-2 gap-1 rounded-xl p-1 {{ 'bg-white/5' if on_chrome else 'bg-surface-2' }}">
+      class="grid grid-cols-2 gap-1 rounded p-1 {{ 'bg-on-chrome/5' if on_chrome else 'bg-surface-2' }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="next" value="{{ back }}">
   {% for code, label in languages.items() %}
   <button type="submit" name="lang" value="{{ code }}" lang="{{ code }}" aria-pressed="{{ 'true' if code == current else 'false' }}"
-          class="press flex items-center justify-center h-9 rounded-lg text-[13px] font-semibold
-                 {{ 'text-slate-400 hover:text-white aria-pressed:bg-white/15 aria-pressed:text-white' if on_chrome
-                    else 'text-fg-muted aria-pressed:bg-surface aria-pressed:text-fg aria-pressed:shadow-sm' }}">{{ label }}</button>
+          class="press flex items-center justify-center h-9 rounded text-[13px] font-medium
+                 {{ 'text-on-chrome-muted hover:text-on-chrome aria-pressed:bg-on-chrome/15 aria-pressed:text-on-chrome' if on_chrome
+                    else 'text-fg-muted hover:text-fg aria-pressed:bg-canvas aria-pressed:text-fg' }}">{{ label }}</button>
   {% endfor %}
 </form>
 {%- endmacro %}
@@ -119,14 +120,14 @@
 {# "Confirm your email" card with a resend button; renders nothing once the email is confirmed. #}
 {% macro confirm_email_banner(user) -%}
 {% if user.email_verified_at is none %}
-<section class="flex gap-3 rounded-2xl bg-amber-500/10 p-4 ring-1 ring-amber-500/25" aria-labelledby="confirm-email-title">
-  <svg class="w-5 h-5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75"/></svg>
+<section class="well flex gap-3 p-4" aria-labelledby="confirm-email-title">
+  <svg class="w-5 h-5 shrink-0 mt-0.5 text-fg" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75"/></svg>
   <div class="min-w-0 flex-1">
-    <p id="confirm-email-title" class="text-[15px] font-semibold">{{ _('Confirm your email') }}</p>
+    <h2 id="confirm-email-title" class="text-[15px] font-semibold">{{ _('Confirm your email') }}</h2>
     <p class="mt-0.5 text-[13px] text-fg-muted">{{ _('We sent a link to %(email)s. Open it to confirm the address; you will need it to reset your password.', email=user.email) }}</p>
     <form method="post" action="{{ url_for('resend_confirmation') }}" class="mt-2">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button type="submit" class="text-[13px] font-semibold text-primary hover:text-primary-strong">{{ _('Send the link again') }}</button>
+      <button type="submit" class="whitespace-nowrap text-[13px] font-medium text-link underline underline-offset-2 hover:text-fg">{{ _('Send the link again') }}</button>
     </form>
   </div>
 </section>

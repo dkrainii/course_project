@@ -40,8 +40,13 @@ from models import (
     Product,
     ProductMicronutrient,
     Profile,
+    REC_DONE,
+    REC_READ,
+    REC_SENT,
+    REC_UNREAD,
     Recommendation,
     Report,
+    athlete_recommendations,
     TrainerInvite,
     User,
     WaterLog,
@@ -67,6 +72,7 @@ from i18n import (
     LANG_COOKIE,
     LANG_COOKIE_MAX_AGE,
     LANGUAGES,
+    MODEL_LANGUAGE_NAMES,
     coach_display_name,
     current_language,
     format_local_date,
@@ -74,7 +80,8 @@ from i18n import (
     normalize_language,
     select_locale,
 )
-from llm_providers import ProviderError
+from llm_providers import ProviderError, get_provider
+from workout_energy import INTENSITIES, estimate_workout
 from ml_inference import (
     GRADES,
     LABEL_FIELDS,
@@ -447,13 +454,20 @@ def daily_calories(user_id: int, day: date | None = None) -> float:
 
 
 def calorie_trend_7_days(user_id: int, end_day: date | None = None) -> dict:
+    """Daily calories for the last 7 days, plus the weigh-in of each day (None where there is none)."""
     end_day = end_day or date.today()
-    labels, values = [], []
+    start = end_day - timedelta(days=6)
+    weigh_ins = {
+        w.date: float(w.weight_kg)
+        for w in WeightLog.query.filter(WeightLog.user_id == user_id, WeightLog.date.between(start, end_day))
+    }
+    labels, values, weights = [], [], []
     for offset in range(6, -1, -1):
         day = end_day - timedelta(days=offset)
         labels.append(format_local_date(day, "chart"))
         values.append(round(daily_calories(user_id, day), 1))
-    return {"labels": labels, "values": values}
+        weights.append(weigh_ins.get(day))
+    return {"labels": labels, "values": values, "weights": weights}
 
 
 def diet_quality_7_days(user_id: int, end_day: date | None = None) -> dict:
@@ -496,6 +510,38 @@ def pending_recommendations_for_user(user_id: int) -> list[Recommendation]:
         .order_by(Recommendation.id.desc())
         .all()
     )
+
+
+ATTENTION_NO_LOG_DAYS = 3      # no food logged for this many days
+ATTENTION_LOW_INTAKE = 0.7     # average intake under this share of the calorie target
+ATTENTION_UNREAD_DAYS = 2      # trainer advice unread for this many days
+
+
+def client_attention(client: User, profile: Profile | None, today: date) -> list[str]:
+    """Short reasons a trainer should look at this athlete today; empty when all is well."""
+    reasons = []
+    last_day = db.session.query(db.func.max(FoodLog.date)).filter(FoodLog.user_id == client.id).scalar()
+    if last_day is None:
+        reasons.append(_("No food logged yet"))
+    elif (today - last_day).days >= ATTENTION_NO_LOG_DAYS:
+        reasons.append(ngettext("No food logged for %(num)d day", "No food logged for %(num)d days",
+                                (today - last_day).days))
+
+    targets = calculate_daily_targets(profile, get_active_goal(client.id)) if profile_complete(profile) else None
+    if targets and targets.get("calories") and last_day is not None:
+        days = [today - timedelta(days=i) for i in range(1, 8)]
+        totals = [daily_calories(client.id, d) for d in days]
+        logged = [t for t in totals if t > 0][:3]
+        if logged:
+            share = sum(logged) / len(logged) / targets["calories"]
+            if share < ATTENTION_LOW_INTAKE:
+                reasons.append(_("Eating %(pct)s%% of the calorie target", pct=round(share * 100)))
+
+    unread = [r for r in athlete_recommendations(client.id) if r.is_unread
+              and (datetime.utcnow() - r.sent_at).days >= ATTENTION_UNREAD_DAYS]
+    if unread:
+        reasons.append(ngettext("%(num)d piece of advice unread", "%(num)d pieces of advice unread", len(unread)))
+    return reasons
 
 
 def get_pending_recommendation_for_athlete(rec_id: int, user_id: int) -> Recommendation | None:
@@ -1108,7 +1154,7 @@ def register_routes(app: Flask) -> None:
         food_logs = food_logs_for_day(current_user.id, selected_date)
         profile = Profile.query.filter_by(user_id=current_user.id).first()
         active_goal = get_active_goal(current_user.id)
-        recommendations = pending_recommendations_for_user(current_user.id)
+        recommendations = athlete_recommendations(current_user.id)
         trend = calorie_trend_7_days(current_user.id, today)
         diet_quality = diet_quality_7_days(current_user.id, today)
 
@@ -1151,6 +1197,9 @@ def register_routes(app: Flask) -> None:
             profile=profile,
             active_goal=active_goal,
             recommendations=recommendations,
+            recommendations_unread=sum(1 for r in recommendations if r.is_unread),
+            recommendations_done=athlete_recommendations(current_user.id, done=True)[:5],
+            trainer=db.session.get(User, current_user.trainer_id) if current_user.trainer_id else None,
             today=today,
             selected_date=selected_date,
             date_nav=date_nav_context("dashboard", selected_date),
@@ -1267,6 +1316,40 @@ def register_routes(app: Flask) -> None:
         selected = parse_selected_date(
             request.args.get("date") or request.form.get("date")
         )
+        return redirect(url_for("dashboard", date=selected.isoformat()) + "#coach")
+
+    @app.route("/recommendations/read", methods=["POST"])
+    @login_required
+    def read_recommendations():
+        """The athlete opened the Coach view: every unread piece of trainer advice becomes read."""
+        if current_user.role == "trainer":
+            return jsonify({"ok": False}), 403
+        changed = 0
+        for rec in athlete_recommendations(current_user.id):
+            if rec.is_unread:
+                rec.status = REC_READ
+                changed += 1
+        if changed:
+            db_commit_with_retry()
+        return jsonify({"ok": True, "read": changed})
+
+    @app.route("/recommendation/<int:rec_id>/done", methods=["POST"])
+    @login_required
+    def done_recommendation(rec_id: int):
+        if current_user.role == "trainer":
+            return redirect(url_for("trainer_dashboard"))
+        rec = next((r for r in athlete_recommendations(current_user.id) if r.id == rec_id), None)
+        if not rec:
+            flash(_("Recommendation not found."), "error")
+        else:
+            rec.status = REC_DONE
+            try:
+                db_commit_with_retry()
+                flash(_("Marked as done. Your trainer will see it."), "success")
+            except OperationalError:
+                db.session.rollback()
+                flash(_("Could not save. Please try again."), "error")
+        selected = parse_selected_date(request.form.get("date"))
         return redirect(url_for("dashboard", date=selected.isoformat()) + "#coach")
 
     @app.route(
@@ -1510,6 +1593,39 @@ def register_routes(app: Flask) -> None:
             return jsonify(error=_("Product not found.")), 404
         return jsonify(product=product_payload(product, favorite_ids_for(current_user.id)))
 
+    @app.route("/api/workout/estimate", methods=["POST"])
+    @login_required
+    def api_workout_estimate():
+        """Calories burned for the workout being logged: MET × weight × time, the MET from the
+        Compendium table or, for a type it does not know, picked by the AI coach."""
+        data = request.get_json(silent=True) or {}
+        workout_type = str(data.get("type") or "").strip()[:100]
+        minutes = parse_number(str(data.get("duration_minutes") or ""), 1, 1440, integer=True)
+        intensity = str(data.get("intensity") or "moderate")
+        if minutes is None:
+            return jsonify(error=_("Enter the duration first.")), 400
+        if intensity not in INTENSITIES:
+            intensity = "moderate"
+
+        latest = WeightLog.query.filter_by(user_id=current_user.id).order_by(WeightLog.date.desc()).first()
+        profile = Profile.query.filter_by(user_id=current_user.id).first()
+        weight = float(latest.weight_kg) if latest else (float(profile.weight) if profile and profile.weight else None)
+
+        est = estimate_workout(workout_type, minutes, intensity, weight, provider=get_provider(),
+                               language=MODEL_LANGUAGE_NAMES.get(current_language(), "English"))
+        formula = _("%(met)s MET × %(kg)s kg × %(min)s min", met=f"{est.met:g}", kg=f"{est.weight_kg:g}", min=est.minutes)
+        if est.source == "general":
+            note = _("A rough estimate for a general workout (%(formula)s). Type the sport for a closer number.",
+                     formula=formula)
+        elif est.source == "ai":
+            note = _("%(coach)s matched it to “%(activity)s”: %(formula)s.", coach=coach_display_name(),
+                     activity=est.activity, formula=formula)
+        else:
+            note = _("By the Compendium of Physical Activities: %(formula)s.", formula=formula)
+        if weight is None:
+            note += " " + _("Log your weight for a more accurate number.")
+        return jsonify(kcal=est.kcal, met=est.met, source=est.source, note=note)
+
     @app.route("/api/food/photo", methods=["POST"])
     @login_required
     def api_food_photo():
@@ -1746,6 +1862,28 @@ def register_routes(app: Flask) -> None:
             flash(_("Could not save your weight. Please try again."), "error")
         return redirect(back)
 
+    @app.route("/log-workout/delete/<int:workout_id>", methods=["POST"])
+    @login_required
+    def delete_workout(workout_id: int):
+        workout = Workout.query.filter_by(id=workout_id, user_id=current_user.id).first()
+        if not workout:
+            flash(_("Workout not found or access denied."), "error")
+            return redirect(url_for("dashboard"))
+
+        day = workout.created_at.date().isoformat()
+        next_url = request.form.get("next", "").strip()
+        try:
+            db.session.delete(workout)
+            db_commit_with_retry()
+            flash(_("Workout deleted."), "success")
+        except OperationalError:
+            db.session.rollback()
+            flash(_("Could not delete. Please try again."), "error")
+
+        if is_safe_local_path(next_url):
+            return redirect(next_url)
+        return redirect(url_for("dashboard", date=day))
+
     @app.route("/log-food/delete/<int:entry_id>", methods=["POST"])
     @login_required
     def delete_food_log(entry_id: int):
@@ -1837,13 +1975,17 @@ def register_routes(app: Flask) -> None:
                     "profile": profile,
                     "calories_today": round(cals, 1),
                     "workouts_today": workout_count,
+                    "attention": client_attention(client, profile, today),
                 }
             )
+        # Athletes who need a look come first
+        client_stats.sort(key=lambda c: (not c["attention"], c["user"].email))
 
         return render_template(
             "trainer.html",
             clients=client_stats,
             client_count=len(client_stats),
+            attention_count=sum(1 for c in client_stats if c["attention"]),
             today=today,
             invite=get_active_invite(current_user.id),
         )
@@ -1956,19 +2098,17 @@ def register_routes(app: Flask) -> None:
         summary = daily_nutrition_summary(client.id, today)
         micronutrient_totals = daily_micronutrient_totals(client.id, today)
         profile = Profile.query.filter_by(user_id=client.id).first()
-        pending_recs = (
-            Recommendation.query.join(Report)
+        # Legacy AI drafts still wait for the trainer; everything else is advice the athlete has
+        pending_recs = [
+            r for r in Recommendation.query.join(Report)
             .filter(Report.user_id == client.id, Recommendation.status == "pending")
             .order_by(Recommendation.id.desc())
             .all()
-        )
-        recent_recs = (
-            Recommendation.query.join(Report)
-            .filter(Report.user_id == client.id, Recommendation.status != "pending")
-            .order_by(Recommendation.id.desc())
-            .limit(5)
-            .all()
-        )
+            if r.is_ai_draft
+        ]
+        recent_recs = (athlete_recommendations(client.id) + athlete_recommendations(client.id, done=True))
+        recent_recs.sort(key=lambda r: r.id, reverse=True)
+        recent_recs = recent_recs[:10]
 
         return render_template(
             "trainer_client.html",
@@ -2011,7 +2151,7 @@ def register_routes(app: Flask) -> None:
         recommendation = Recommendation(
             report_id=report.id,
             content=content,
-            status="pending",
+            status=REC_SENT,  # visible to the athlete straight away
         )
         db.session.add(recommendation)
         db.session.commit()
