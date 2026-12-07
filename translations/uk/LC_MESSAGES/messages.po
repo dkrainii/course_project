@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-07 13:03+0200\n"
+"POT-Creation-Date: 2026-12-07 13:08+0200\n"
 "PO-Revision-Date: 2026-09-27 12:03+0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: uk\n"
@@ -261,6 +261,12 @@ msgstr "Поточний пароль неправильний."
 
 msgid "Password changed."
 msgstr "Пароль змінено."
+
+msgid "The password is incorrect."
+msgstr "Пароль неправильний."
+
+msgid "Your account and all its data have been deleted."
+msgstr "Ваш акаунт і всі його дані видалено."
 
 msgid "Could not send the email. Please try again later."
 msgstr "Не вдалося надіслати лист. Спробуйте пізніше."
@@ -913,6 +919,37 @@ msgstr ""
 msgid "Send the link again"
 msgstr "Надіслати посилання ще раз"
 
+msgid "Delete account"
+msgstr "Видалити акаунт"
+
+msgid "This permanently deletes your trainer account and your invite codes."
+msgstr "Буде назавжди видалено ваш акаунт тренера та коди запрошення."
+
+msgid "Your athletes keep their accounts and the advice you sent; they are only unlinked from you."
+msgstr "Ваші спортсмени збережуть свої акаунти й надіслані вами поради, їх лише буде відв’язано від вас."
+
+msgid ""
+"This permanently deletes your account and everything in it: profile, food log, workouts, weight "
+"and water, your own foods, coach chat and trainer advice."
+msgstr ""
+"Буде назавжди видалено ваш акаунт і все в ньому: профіль, журнал їжі, тренування, вагу й воду, "
+"ваші продукти, чат із коучем і поради тренера."
+
+msgid "It cannot be undone."
+msgstr "Скасувати це неможливо."
+
+msgid "Want a copy first?"
+msgstr "Хочете спершу зберегти копію?"
+
+msgid "Download my data"
+msgstr "Завантажити мої дані"
+
+msgid "Your password"
+msgstr "Ваш пароль"
+
+msgid "Cancel"
+msgstr "Скасувати"
+
 msgid "Kolos — nutrition & training"
 msgstr "Kolos — харчування й тренування"
 
@@ -948,9 +985,6 @@ msgstr "Встановити застосунок"
 
 msgid "Sign out"
 msgstr "Вийти"
-
-msgid "Cancel"
-msgstr "Скасувати"
 
 msgid "Back"
 msgstr "Назад"

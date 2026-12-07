@@ -58,6 +58,7 @@ from models import (
 )
 import food_db
 import mailer
+from account_data import delete_user_data, export_user_data
 from security import init_security
 from coach_agent import (
     APP_NAME,
@@ -1193,6 +1194,43 @@ def register_routes(app: Flask) -> None:
                 return redirect(account_home())
         return render_template(
             "password.html", errors=errors, back_url=account_home(), min_password=MIN_PASSWORD_LENGTH
+        ), (400 if errors else 200)
+
+    @app.route("/account/export")
+    @login_required
+    def export_account():
+        """Download everything stored about the signed-in user as JSON."""
+        body = json.dumps(export_user_data(current_user), ensure_ascii=False, indent=2)
+        resp = app.response_class(body, mimetype="application/json")
+        resp.headers["Content-Disposition"] = f'attachment; filename="kolos-data-{date.today().isoformat()}.json"'
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.route("/account/delete", methods=["GET", "POST"])
+    @login_required
+    def delete_account():
+        """Delete the account and all its data after the password is confirmed."""
+        errors: dict[str, str] = {}
+        if request.method == "POST":
+            password = request.form.get("password", "")
+            if _rate_limited(("delete", current_user.id)):
+                errors["password"] = _("Too many attempts. Please wait a minute and try again.")
+            elif not check_password_hash(current_user.password_hash, password):
+                _record_failure(("delete", current_user.id))
+                errors["password"] = _("The password is incorrect.")
+            else:
+                user = current_user._get_current_object()
+                logout_user()
+                delete_user_data(user)
+                db.session.commit()
+                flash(_("Your account and all its data have been deleted."), "info")
+                resp = redirect(url_for("login"))
+                # Pages the service worker cached for offline use still hold the user's data.
+                resp.headers["Clear-Site-Data"] = '"cache", "storage"'
+                return resp
+        return render_template(
+            "account_delete.html", errors=errors, back_url=account_home(),
+            trainer=current_user.role == "trainer",
         ), (400 if errors else 200)
 
     @app.route("/password/forgot", methods=["GET", "POST"])
