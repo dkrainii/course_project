@@ -17,7 +17,7 @@ def _pair(app):
 def _send(client, athlete_id, text):
     login(client, "coach@t.test")
     client.post(f"/trainer/client/{athlete_id}/recommend", data={"content": text})
-    client.get("/logout")
+    client.post("/logout")
 
 
 def test_trainer_advice_reaches_the_athlete_at_once(app, client):
@@ -47,7 +47,7 @@ def test_reading_and_finishing_advice_shows_up_for_the_trainer(app, client):
         assert db.session.get(Recommendation, rec_id).status == "done"
     html = client.get("/dashboard").get_data(as_text=True)
     assert "Done: 1 piece of advice" in html
-    client.get("/logout")
+    client.post("/logout")
 
     login(client, "coach@t.test")
     page = client.get(f"/trainer/client/{athlete_id}").get_data(as_text=True)

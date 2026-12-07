@@ -1308,11 +1308,12 @@ def register_routes(app: Flask) -> None:
                     flash(_("Could not send the email. Please try again later."), "error")
         return redirect(account_home())
 
-    @app.route("/logout")
-    @login_required
+    @app.route("/logout", methods=["POST"])
     def logout():
-        logout_user()
-        flash(_("You have been signed out."), "info")
+        # POST with the CSRF token: a link or image on another site cannot sign the user out.
+        if current_user.is_authenticated:
+            logout_user()
+            flash(_("You have been signed out."), "info")
         return redirect(url_for("login"))
 
     @app.route("/dashboard")

@@ -609,6 +609,13 @@
 
 
   /* ---------- Small declarative behaviours (the CSP forbids inline onclick/onchange) ---------- */
+  // <div data-pct="42.5">: bar width in percent (the CSP forbids style="" attributes, CSSOM is allowed).
+  const sizeBars = (ctx = document) => $$('[data-pct]', ctx).forEach((el) => {
+    const pct = Math.max(0, Math.min(100, parseFloat(el.dataset.pct) || 0));
+    el.style.width = `${pct}%`;
+  });
+  sizeBars();
+  App.sizeBars = sizeBars;
   // <button data-fill="input-id" data-value="text">: puts the text into that input.
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-fill]');

@@ -32,7 +32,7 @@ def test_reset_password_by_email(app, client):
     resp = client.post(link, data={"new_password": "brandnew123"})
     assert resp.status_code == 302
     assert client.get("/dashboard").status_code == 200  # signed in
-    client.get("/logout")
+    client.post("/logout")
     assert login(client, "a@a.test", "brandnew123").status_code == 302
     # single use: the link stops working once the password changed
     assert client.get(link).status_code == 400
@@ -120,7 +120,7 @@ def test_resend_is_rate_limited_and_skipped_when_confirmed(app, client):
     for _ in range(5):
         client.post("/email/confirm/resend")
     assert len(_outbox(app)) == 3
-    client.get("/logout")
+    client.post("/logout")
     login(client, "ok@a.test")
     client.post("/email/confirm/resend")
     assert len(_outbox(app)) == 3

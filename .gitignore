@@ -24,3 +24,6 @@ ml/**/catboost_info/
 *.pt
 *.pth
 .ipynb_checkpoints/
+
+# Front-end build tools (npm run build); the built CSS and static/vendor/ are committed
+node_modules/

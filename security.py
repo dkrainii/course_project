@@ -19,25 +19,21 @@ from ml_inference import PHOTO_MAX_BYTES
 MAX_REQUEST_BYTES = PHOTO_MAX_BYTES + 1024 * 1024
 REMEMBER_DAYS = 30
 
-# Scripts and styles the pages load from CDNs (the service worker also fetches them for the offline cache).
-CDN_ORIGINS = ("https://cdn.tailwindcss.com", "https://cdn.jsdelivr.net")
-
-
 def _env_flag(name: str) -> bool:
     return os.environ.get(name, "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def content_security_policy(nonce: str) -> str:
-    cdn = " ".join(CDN_ORIGINS)
+    # Everything is served from this site: Tailwind is built locally, Chart.js and ZXing live in static/vendor.
     directives = {
         "default-src": "'self'",
         # Inline <script> blocks carry the per-request nonce; inline event handlers are not allowed.
-        "script-src": f"'self' 'nonce-{nonce}' {cdn}",
-        # The Tailwind CDN builds its stylesheet in the browser and injects it as an inline <style>.
-        "style-src": "'self' 'unsafe-inline'",
+        "script-src": f"'self' 'nonce-{nonce}'",
+        # No inline <style> or style="" attributes; scripts may still set element.style (CSSOM).
+        "style-src": "'self'",
         "img-src": "'self' data: blob:",
         "font-src": "'self'",
-        "connect-src": f"'self' {cdn}",
+        "connect-src": "'self'",
         "media-src": "'self' blob:",
         "worker-src": "'self'",
         "manifest-src": "'self'",
@@ -83,7 +79,7 @@ def init_security(app: Flask) -> None:
         headers.setdefault("Content-Security-Policy", content_security_policy(g.get("csp_nonce", "")))
         headers.setdefault("X-Content-Type-Options", "nosniff")
         headers.setdefault("X-Frame-Options", "DENY")
-        # Pages such as /password/reset/<token> and /join/<code> must not leak their URL to CDNs.
+        # Pages such as /password/reset/<token> and /join/<code> must not leak their URL to other sites.
         headers.setdefault("Referrer-Policy", "same-origin")
         headers.setdefault("Permissions-Policy", "camera=(self), microphone=(), geolocation=(), payment=()")
         headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")

@@ -54,55 +54,11 @@
 
   <link rel="preload" href="{{ url_for('static', filename='fonts/onest-v11-cyrillic_latin-regular.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{{ url_for('static', filename='fonts/fira-sans-extra-condensed-v11-cyrillic_latin-800.woff2') }}" as="font" type="font/woff2" crossorigin>
-  <script nonce="{{ csp_nonce }}" src="https://cdn.tailwindcss.com"></script>
-  <script nonce="{{ csp_nonce }}">
-    (function () {
-      var v = function (name) { return 'rgb(var(' + name + ') / <alpha-value>)'; };
-      tailwind.config = {
-        darkMode: 'class',
-        theme: {
-          extend: {
-            colors: {
-              /* Semantic tokens — switch with the theme (see static/css/app.css) */
-              canvas: v('--canvas'),
-              surface: { DEFAULT: v('--surface'), 2: v('--surface-2') },
-              line: v('--line'),
-              field: v('--field'),
-              rule: v('--rule-2'),
-              fg: { DEFAULT: v('--fg'), muted: v('--fg-muted'), subtle: v('--fg-subtle') },
-              primary: { DEFAULT: v('--primary'), strong: v('--primary-strong') },
-              'on-primary': v('--on-primary'),
-              link: v('--link'),
-              energy: v('--energy'),
-              'on-energy': v('--on-energy'),
-              error: v('--error'),
-              chrome: v('--chrome'),
-              'on-chrome': { DEFAULT: v('--on-chrome'), muted: v('--on-chrome-muted') },
-              /* Figures: kcal in ink, the macros a ramp on the ink hue (see static/css/app.css) */
-              kcal: v('--kcal'), protein: v('--protein'), fat: v('--fat'), carbs: v('--carbs'), track: v('--track'), plate: v('--plate'),
-            },
-            fontFamily: {
-              sans: ['var(--font-body)'],
-              display: ['var(--font-display)'],
-              mono: ['var(--font-outlier)'],
-            },
-            /* Three weights in use: body 400 and 500, display 800 */
-            fontWeight: { normal: '400', medium: '500', semibold: '500', bold: '800', extrabold: '800' },
-            borderRadius: {
-              DEFAULT: 'var(--radius-card)', sm: '2px', md: 'var(--radius-card)', lg: 'var(--radius-card)',
-              xl: 'var(--radius-card)', '2xl': 'var(--radius-card)', '3xl': 'var(--radius-card)', card: 'var(--radius-card)',
-            },
-            boxShadow: {
-              card: 'var(--shadow-card)',
-              float: 'var(--shadow-float)',
-            },
-          }
-        }
-      };
-    })();
-  </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-  <script nonce="{{ csp_nonce }}" src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  {# Tailwind is built locally (npm run build:css, see tailwind.config.js). It comes after app.css, where the
+     CDN build used to inject it, so utility classes keep winning over app.css rules of the same weight. #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}">
+  <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>
   {% block extra_head %}{% endblock %}
 </head>
 
@@ -244,10 +200,13 @@
             <p class="text-xs text-on-chrome-muted capitalize">{{ current_user.role }}</p>
           </div>
         </div>
-        <a href="{{ url_for('logout') }}"
-           class="flex items-center gap-3 rounded-xl px-3 min-h-[44px] text-sm font-medium text-on-chrome-muted hover:bg-on-chrome/5 hover:text-on-chrome">
-          {{ icon('logout', 'w-5 h-5') }} {{ _('Sign out') }}
-        </a>
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit"
+                  class="w-full flex items-center gap-3 rounded-xl px-3 min-h-[44px] text-sm font-medium text-on-chrome-muted hover:bg-on-chrome/5 hover:text-on-chrome">
+            {{ icon('logout', 'w-5 h-5') }} {{ _('Sign out') }}
+          </button>
+        </form>
       </div>
     </aside>
 
@@ -347,9 +306,12 @@
         <p class="mt-5 mb-2 px-2 text-sm font-medium text-fg-muted">{{ _('Language') }}</p>
         {{ ui.language_switch(current_lang, languages, request.full_path if request.query_string else request.path) }}
         {% endif %}
-        <a href="{{ url_for('logout') }}" class="press mt-5 flex items-center justify-center gap-2 min-h-[52px] rounded-2xl bg-surface-2 text-[17px] font-medium text-error">
-          {{ icon('logout', 'w-5 h-5') }} {{ _('Sign out') }}
-        </a>
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="press mt-5 w-full flex items-center justify-center gap-2 min-h-[52px] rounded-2xl bg-surface-2 text-[17px] font-medium text-error">
+            {{ icon('logout', 'w-5 h-5') }} {{ _('Sign out') }}
+          </button>
+        </form>
       </div>
     </div>
   </div>
@@ -447,7 +409,7 @@
 
   {% else %}
   {# ======================= Public shell (login / register) ======================= #}
-  <div class="min-h-full flex flex-col" style="padding-top: var(--safe-top); padding-bottom: var(--safe-bottom);">
+  <div class="min-h-full flex flex-col safe-y">
     <main id="main" class="flex-1">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         {{ self.content() }}

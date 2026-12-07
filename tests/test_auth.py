@@ -143,7 +143,7 @@ def test_change_password(app, client):
     assert resp.status_code == 400
     resp = client.post("/account/password", data={"current_password": "secret123", "new_password": "newpass123"})
     assert resp.status_code == 302
-    client.get("/logout")
+    client.post("/logout")
     assert login(client, "a@a.test", "newpass123").status_code == 302
 
 

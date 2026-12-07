@@ -25,6 +25,8 @@ def test_pages_send_security_headers(client):
     assert "frame-ancestors 'none'" in csp
     assert "object-src 'none'" in csp
     assert "unsafe-eval" not in csp
+    assert "unsafe-inline" not in csp  # no inline styles or handlers anywhere
+    assert "https:" not in csp  # nothing is loaded from other sites
     assert "Strict-Transport-Security" not in h  # only with FORCE_HTTPS
 
 
@@ -49,6 +51,15 @@ def test_templates_have_no_inline_event_handlers_or_unnonced_scripts():
         assert not re.search(r"\son[a-z]+=\"", text), f"inline handler in {path.name}"
         for attrs in re.findall(r"<script([^>]*)>", text):
             assert "application/json" in attrs or "csp_nonce" in attrs, f"script without nonce in {path.name}"
+
+
+def test_pages_have_no_inline_styles_or_outside_resources():
+    # Emails are not pages: mail clients need inline styles and the CSP does not apply to them.
+    for path in TEMPLATES.glob("*.html"):
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(r"\sstyle=\"", text), f"style attribute in {path.name}"
+        assert "<style" not in text, f"<style> block in {path.name}"
+        assert not re.search(r"(src|href)=\"https?://", text), f"outside resource in {path.name}"
 
 
 def test_force_https_redirects_and_marks_cookies_secure(tmp_path):
@@ -239,3 +250,36 @@ def test_reset_requests_from_one_network_are_limited(app, client):
     resp = client.post("/password/forgot", data={"email": "last@a.test"}, environ_base={"REMOTE_ADDR": "10.0.0.66"})
     assert resp.status_code == 400
     assert "Too many attempts" in resp.get_data(as_text=True)
+
+
+# --- signing out ---------------------------------------------------------------------------
+
+def test_sign_out_is_a_post(app, client):
+    with app.app_context():
+        create_user("a@a.test")
+    login(client, "a@a.test")
+    assert client.get("/logout").status_code == 405  # a link or <img> elsewhere cannot sign you out
+    assert client.get("/dashboard").status_code == 200
+    resp = client.post("/logout")
+    assert resp.status_code == 302 and "/login" in resp.headers["Location"]
+    assert client.get("/dashboard").status_code == 302
+
+
+def test_sign_out_needs_the_csrf_token(csrf_app):
+    with csrf_app.app_context():
+        create_user("a@a.test")
+    client = csrf_app.test_client()
+    page = client.get("/login").get_data(as_text=True)
+    token = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
+    client.post("/login", data={"email": "a@a.test", "password": "secret123", "csrf_token": token})
+    client.post("/logout")  # no token: refused
+    assert client.get("/dashboard").status_code == 200
+
+
+def test_sign_out_forms_carry_the_csrf_token(app, client):
+    with app.app_context():
+        create_user("a@a.test")
+    login(client, "a@a.test")
+    page = client.get("/profile").get_data(as_text=True)
+    form = re.search(r'<form method="post" action="/logout">(.*?)</form>', page, re.S).group(1)
+    assert 'name="csrf_token"' in form

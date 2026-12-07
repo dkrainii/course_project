@@ -212,13 +212,13 @@ def test_athlete_deletes_own_workout_only(app, client):
     login(client, "own@user.test")
     page = client.get("/dashboard").get_data(as_text=True)
     assert f"/log-workout/delete/{wid}" in page
-    client.get("/logout")
+    client.post("/logout")
 
     login(client, "other@user.test")
     client.post(f"/log-workout/delete/{wid}")
     with app.app_context():
         assert db.session.get(Workout, wid) is not None
-    client.get("/logout")
+    client.post("/logout")
 
     login(client, "own@user.test")
     resp = client.post(f"/log-workout/delete/{wid}")

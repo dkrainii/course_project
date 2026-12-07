@@ -153,7 +153,7 @@ def test_trainer_applies_and_resets_the_target_and_the_athlete_is_told(app, clie
     with app.app_context():
         assert _profile(uid).calorie_target_override is None
         assert Recommendation.query.count() == 2
-    client.get("/logout")
+    client.post("/logout")
 
     login(client, "ath@user.test")
     assert "2270 kcal from your weekly check-in" in client.get("/dashboard").get_data(as_text=True)

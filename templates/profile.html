@@ -186,7 +186,10 @@
       <button type="button" data-install data-install-action hidden class="press w-full {{ row }} text-left">
         <span class="{{ row_label }} text-link">{{ _('Install app') }}</span>
       </button>
-      <a href="{{ url_for('logout') }}" class="press {{ row }} justify-center text-[16px] sm:text-[15px] font-medium text-error hover:bg-error/10">{{ _('Sign out') }}</a>
+      <form method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="press w-full {{ row }} justify-center text-[16px] sm:text-[15px] font-medium text-error hover:bg-error/10">{{ _('Sign out') }}</button>
+      </form>
     </div>
     <div class="mt-6 {{ ui.list }}">
       <a href="{{ url_for('delete_account') }}" class="press {{ row }} hover:bg-error/10">

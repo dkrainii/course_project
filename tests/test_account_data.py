@@ -103,7 +103,7 @@ def test_deleting_removes_everything_of_the_user_and_nothing_else(app, client):
     trainer_id, athlete_id, other_id = _pair(app)
     login(client, "coach@t.test")
     client.post(f"/trainer/client/{athlete_id}/recommend", data={"content": "Sleep eight hours"})
-    client.get("/logout")
+    client.post("/logout")
     login(client, "runner@a.test")
 
     resp = client.post("/account/delete", data={"password": "secret123"})
@@ -156,7 +156,7 @@ def test_profile_and_trainer_pages_link_to_export_and_delete(app, client):
     login(client, "runner@a.test")
     page = client.get("/profile").get_data(as_text=True)
     assert "/account/export" in page and "/account/delete" in page
-    client.get("/logout")
+    client.post("/logout")
     login(client, "coach@t.test")
     page = client.get("/trainer").get_data(as_text=True)
     assert "/account/export" in page and "/account/delete" in page

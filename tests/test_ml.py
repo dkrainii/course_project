@@ -249,7 +249,7 @@ def test_photo_api_limits_recognitions_per_user(app, client):
     res = client.post("/api/food/photo", data={"photo": (_jpeg(), "a.jpg", "image/jpeg")})
     assert res.status_code == 429 and res.headers["Retry-After"] == "60" and res.get_json()["error"]
     assert len(calls) == PHOTO_LIMIT  # the model is not run once the limit is reached
-    client.get("/logout")
+    client.post("/logout")
     login(client, "q@user.test")  # the limit is per user
     assert client.post("/api/food/photo", data={"photo": (_jpeg(), "a.jpg", "image/jpeg")}).status_code == 200
 

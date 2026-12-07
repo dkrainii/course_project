@@ -451,3 +451,12 @@ input[aria-invalid="true"]:not([type="radio"]):not([type="checkbox"]):focus {
   border-color: rgb(var(--error));
   outline-color: rgb(var(--error));
 }
+
+/* Former inline styles (the Content-Security-Policy allows no style="" attributes) */
+.safe-y { padding-top: var(--safe-top); padding-bottom: var(--safe-bottom); }
+.accent-fg { accent-color: rgb(var(--fg)); }
+.action-bar.action-bar-low { bottom: calc(var(--safe-bottom) + 12px); }
+/* Checkmark inside a selected choice card (sign-up) */
+input:checked + span .choice-check { border-color: rgb(var(--fg)); background: rgb(var(--primary)); color: rgb(var(--on-primary)); }
+/* Bars sized from data-pct by app.js; without JS they stay empty rather than wrong */
+[data-pct] { width: 0; }

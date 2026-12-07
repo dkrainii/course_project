@@ -40,11 +40,6 @@
 {% set target_msg = _('Target weight must be between 30 and 300 kg.') %}
 
 {% block content %}
-<style>
-  /* checkmark inside a selected choice card */
-  input:checked + span .choice-check { border-color: rgb(var(--fg)); background: rgb(var(--primary)); color: rgb(var(--on-primary)); }
-</style>
-
 <div class="mx-auto w-full max-w-xl">
   <form method="post" action="{{ url_for('register') }}" id="regForm" novalidate data-start-step="{{ start_step }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -107,7 +102,7 @@
         <div>
           <label class="flex items-start gap-3 cursor-pointer">
             <input type="checkbox" name="consent" value="1" id="r-consent" required {% if form.get('consent') %}checked{% endif %}
-                   class="mt-0.5 h-5 w-5 shrink-0 rounded-sm border-field" style="accent-color: rgb(var(--fg))" {{ invalid('consent') }}>
+                   class="mt-0.5 h-5 w-5 shrink-0 rounded-sm border-field accent-fg" {{ invalid('consent') }}>
             <span class="text-[13px] leading-relaxed text-fg-muted">{{ _('I agree that Kolos stores my body, nutrition and training data to calculate my targets. A trainer sees it only after I connect with their code, and I can disconnect at any time.') }}</span>
           </label>
           {{ field_error('consent', _('Please agree to the processing of your data.')) }}
@@ -205,7 +200,7 @@
     </div>
 
     {# ---------- Sticky actions ---------- #}
-    <div class="action-bar mt-8" style="bottom: calc(var(--safe-bottom) + 12px);">
+    <div class="action-bar action-bar-low mt-8">
       <div class="flex gap-3">
         <button type="button" id="prevBtn" hidden class="{{ ui.btn_secondary }} !h-12 !text-[21px] flex-1">{{ _('Back') }}</button>
         <button type="button" id="nextBtn" class="{{ ui.btn_primary }} !h-12 !text-[21px] flex-[2]">{{ _('Continue') }}</button>
