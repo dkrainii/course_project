@@ -650,6 +650,24 @@ FAILURE_WINDOW_SECONDS = 60
 LOGIN_IP_LIMIT = 30  # failures from one address over all emails per LOGIN_WIDE_WINDOW (password spraying)
 LOGIN_EMAIL_LIMIT = 30  # failures for one email from all addresses per LOGIN_WIDE_WINDOW (distributed guessing)
 LOGIN_WIDE_WINDOW = 15 * 60
+# Sign-up: "an account with this email exists" answers and new accounts per address, per hour.
+REGISTER_EXISTS_LIMIT = 5
+REGISTER_LIMIT = 10
+HOUR = 60 * 60
+RESET_IP_LIMIT = 10  # reset emails requested from one address per LOGIN_WIDE_WINDOW, over all emails
+_DUMMY_HASH: str | None = None
+
+
+def check_password_timing_safe(user: "User | None", password: str) -> bool:
+    """Check the password, spending the same hashing time when there is no such user, so the response
+    time does not tell whether an email is registered."""
+    global _DUMMY_HASH
+    if user is None:
+        if _DUMMY_HASH is None:
+            _DUMMY_HASH = generate_password_hash(secrets.token_hex(16))
+        check_password_hash(_DUMMY_HASH, password)
+        return False
+    return check_password_hash(user.password_hash, password)
 ATTEMPT_RETENTION = timedelta(days=1)
 
 
@@ -990,7 +1008,7 @@ def register_routes(app: Flask) -> None:
                 error = _("Too many attempts. Please wait a minute and try again.")
             else:
                 user = User.query.filter_by(email=email).first()
-                if user and check_password_hash(user.password_hash, password):
+                if check_password_timing_safe(user, password):
                     login_user(user, remember=True)
                     flash(_("Welcome back!"), "success")
                     return redirect(next_url or url_for("index"))
@@ -1016,13 +1034,20 @@ def register_routes(app: Flask) -> None:
             password = form.get("password", "")
             role = form.get("role", "")
 
+            ip = client_address()
             if role not in ("user", "trainer"):
                 errors["role"] = _("Choose whether you are an athlete or a trainer.")
             if not email:
                 errors["email"] = _("Enter your email.")
             elif "@" not in email or len(email) > 255:
                 errors["email"] = _("Enter a valid email address.")
+            elif _rate_limited(("register-exists", ip), REGISTER_EXISTS_LIMIT, HOUR) or _rate_limited(
+                ("register", ip), REGISTER_LIMIT, HOUR
+            ):
+                # Also stops checking many addresses one by one to learn who has an account.
+                errors["email"] = _("Too many attempts from this network. Please try again later.")
             elif User.query.filter_by(email=email).first():
+                _record_failure(("register-exists", ip))
                 errors["email"] = _("An account with this email already exists.")
             if len(password) < MIN_PASSWORD_LENGTH:
                 errors["password"] = _("Password must be at least %(n)s characters.", n=MIN_PASSWORD_LENGTH)
@@ -1095,6 +1120,7 @@ def register_routes(app: Flask) -> None:
                         db.session.add(Profile(user_id=user.id))
 
                     db.session.commit()
+                    _record_failure(("register", ip))  # counts accounts made from this address
                     login_user(user, remember=True)
                     send_email_confirmation(user)
                     flash(_("Welcome to Kolos! We sent a confirmation link to %(email)s.", email=user.email), "success")
@@ -1177,10 +1203,13 @@ def register_routes(app: Flask) -> None:
         if request.method == "POST":
             if "@" not in email or len(email) > 255:
                 error = _("Enter a valid email address.")
-            elif _rate_limited(("reset", email), MAIL_LIMIT):
+            elif _rate_limited(("reset", email), MAIL_LIMIT) or _rate_limited(
+                ("reset-ip", client_address()), RESET_IP_LIMIT, LOGIN_WIDE_WINDOW
+            ):
                 error = _("Too many attempts. Please wait a minute and try again.")
             else:
                 _record_failure(("reset", email))
+                _record_failure(("reset-ip", client_address()))
                 user = User.query.filter_by(email=email).first()
                 # Same answer whether or not the account exists (no account discovery).
                 if user is not None and not send_password_reset(user):

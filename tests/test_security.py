@@ -182,3 +182,60 @@ def test_attempts_are_stored_in_the_database(app, client):
 @pytest.mark.parametrize("path", ["/login", "/register", "/password/forgot"])
 def test_auth_pages_are_framing_protected(client, path):
     assert client.get(path).headers["X-Frame-Options"] == "DENY"
+
+
+# --- learning who has an account -----------------------------------------------------------
+
+def test_unknown_email_costs_the_same_password_check_as_a_wrong_password(app, client, monkeypatch):
+    import app as app_module
+
+    calls = []
+    real = app_module.check_password_hash
+    monkeypatch.setattr(app_module, "check_password_hash", lambda h, p: calls.append(h) or real(h, p))
+    with app.app_context():
+        create_user("a@a.test")
+    _try(client, "a@a.test")
+    _try(client, "nobody@a.test")
+    assert len(calls) == 2  # one hash check each, so both answers take as long
+
+
+def _sign_up(client, email, ip="10.0.0.5"):
+    return client.post("/register", data={
+        "email": email, "password": "secret123", "role": "trainer", "consent": "1",
+    }, environ_base={"REMOTE_ADDR": ip})
+
+
+def test_probing_emails_at_sign_up_is_limited(app, client):
+    from app import REGISTER_EXISTS_LIMIT
+
+    with app.app_context():
+        for n in range(REGISTER_EXISTS_LIMIT + 1):
+            create_user(f"u{n}@a.test")
+    for n in range(REGISTER_EXISTS_LIMIT):
+        assert "already exists" in _sign_up(client, f"u{n}@a.test").get_data(as_text=True)
+    page = _sign_up(client, f"u{REGISTER_EXISTS_LIMIT}@a.test").get_data(as_text=True)
+    assert "already exists" not in page
+    assert "Too many attempts from this network" in page
+    # another network is not affected
+    assert "already exists" in _sign_up(app.test_client(), "u0@a.test", ip="10.0.0.9").get_data(as_text=True)
+
+
+def test_accounts_per_network_are_limited(app):
+    from app import REGISTER_LIMIT
+
+    for n in range(REGISTER_LIMIT):
+        assert _sign_up(app.test_client(), f"new{n}@a.test").status_code == 302
+    resp = _sign_up(app.test_client(), "one-more@a.test")
+    assert resp.status_code == 400
+    with app.app_context():
+        assert User.query.filter_by(email="one-more@a.test").first() is None
+
+
+def test_reset_requests_from_one_network_are_limited(app, client):
+    from app import RESET_IP_LIMIT
+
+    for n in range(RESET_IP_LIMIT):
+        client.post("/password/forgot", data={"email": f"u{n}@a.test"}, environ_base={"REMOTE_ADDR": "10.0.0.66"})
+    resp = client.post("/password/forgot", data={"email": "last@a.test"}, environ_base={"REMOTE_ADDR": "10.0.0.66"})
+    assert resp.status_code == 400
+    assert "Too many attempts" in resp.get_data(as_text=True)
