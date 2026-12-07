@@ -78,7 +78,7 @@ def test_zernia_builds_on_open_trainer_advice_only(app, client):
         advice = trainer_advice(athlete_id)
     assert advice == ["Eat oats for breakfast"]
     for prompt in (system_prompt("en", advice), chat_system_prompt("uk", advice)):
-        assert "- Eat oats for breakfast" in prompt and "never contradict it" in prompt
+        assert "- Eat oats for breakfast" in prompt and "do not contradict it" in prompt
     assert "trainer" not in system_prompt("en").split("You analyze")[0].lower()
 
 
