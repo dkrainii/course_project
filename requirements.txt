@@ -6,7 +6,7 @@ flask-wtf>=1.2.0
 sqlalchemy>=2.0.0
 # PostgreSQL driver, used when DATABASE_URL points to PostgreSQL (Supabase, Neon, ...)
 psycopg[binary]>=3.2
-werkzeug>=3.0.0
+werkzeug>=3.1.9
 click>=8.1.0
 flask-babel>=4.0.0
 
@@ -16,7 +16,7 @@ lightgbm>=4.0
 numpy>=1.24
 # Optional: dish recognition from a photo (photo_model.py). Without it the photo sheet says "soon".
 onnxruntime>=1.17
-pillow>=10.0
+pillow>=13.0
 python-dotenv>=1.0
 
 # tests
