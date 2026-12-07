@@ -21,3 +21,4 @@ python-dotenv>=1.0
 
 # tests
 pytest>=8.0.0
+onnx>=1.16  # tests/test_ml.py builds a tiny ONNX photo model
