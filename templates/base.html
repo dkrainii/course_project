@@ -28,7 +28,7 @@
   <script type="application/json" id="i18n">{{ js_i18n|tojson }}</script>
 
   {# Runs before first paint: JS flag, initial in-page view, theme (System / Light / Dark) #}
-  <script>
+  <script nonce="{{ csp_nonce }}">
     (function () {
       var r = document.documentElement;
       r.classList.add('js');
@@ -54,8 +54,8 @@
 
   <link rel="preload" href="{{ url_for('static', filename='fonts/onest-v11-cyrillic_latin-regular.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{{ url_for('static', filename='fonts/fira-sans-extra-condensed-v11-cyrillic_latin-800.woff2') }}" as="font" type="font/woff2" crossorigin>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
+  <script nonce="{{ csp_nonce }}" src="https://cdn.tailwindcss.com"></script>
+  <script nonce="{{ csp_nonce }}">
     (function () {
       var v = function (name) { return 'rgb(var(' + name + ') / <alpha-value>)'; };
       tailwind.config = {
@@ -102,7 +102,7 @@
     })();
   </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script nonce="{{ csp_nonce }}" src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   {% block extra_head %}{% endblock %}
 </head>
 
@@ -405,7 +405,7 @@
             <input type="text" id="w-type" name="type" required placeholder="{{ _('e.g. Running, Strength') }}" autocomplete="off" class="{{ ui.input }}">
             <div class="mt-2 flex flex-wrap gap-2" role="group" aria-label="{{ _('Suggestions') }}">
               {% for t in [_('Running'), _('Strength'), _('Cycling'), _('Swimming'), _('Yoga')] %}
-              <button type="button" class="press h-9 px-3.5 rounded border border-field text-sm font-medium hover:bg-surface-2" onclick="document.getElementById('w-type').value='{{ t }}'">{{ t }}</button>
+              <button type="button" class="press h-9 px-3.5 rounded border border-field text-sm font-medium hover:bg-surface-2" data-fill="w-type" data-value="{{ t }}">{{ t }}</button>
               {% endfor %}
             </div>
           </div>
@@ -496,7 +496,7 @@
     </div>
   </div>
 
-  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/app.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

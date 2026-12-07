@@ -7,7 +7,7 @@ from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import inspect, text
 
-from app import BASELINE_REVISION, MIGRATIONS_DIR, create_app, upgrade_schema
+from app import BASELINE_REVISION, MIGRATIONS_DIR, _baseline_metadata, create_app, upgrade_schema
 from conftest import TEST_DATABASE_URL
 from models import db
 
@@ -56,15 +56,16 @@ def test_upgrade_is_idempotent(bare_app):
         assert _revision() == first
 
 
-def test_database_from_before_migrations_is_stamped_and_keeps_its_data(bare_app):
+@pytest.mark.sqlite_only
+def test_database_from_before_migrations_is_upgraded_and_keeps_its_data(bare_app):
     with bare_app.app_context():
-        db.create_all()  # how init-db built databases before Alembic
+        _baseline_metadata().create_all(db.engine)  # what init-db built before Alembic
         db.session.execute(text("INSERT INTO micronutrients (name, unit) VALUES ('Zinc', 'mg')"))
         db.session.commit()
 
         upgrade_schema()
 
-        assert "alembic_version" in inspect(db.engine).get_table_names()
+        assert _schema_diff() == []  # the later migrations ran on top of the baseline
         assert _revision() is not None
         assert db.session.execute(text("SELECT name FROM micronutrients")).scalars().all() == ["Zinc"]
 
@@ -72,7 +73,7 @@ def test_database_from_before_migrations_is_stamped_and_keeps_its_data(bare_app)
 @pytest.mark.sqlite_only
 def test_outdated_database_from_before_migrations_is_refused(bare_app):
     with bare_app.app_context():
-        db.create_all()
+        _baseline_metadata().create_all(db.engine)
         with db.engine.begin() as conn:
             conn.execute(text("DROP INDEX ix_products_barcode"))
             conn.execute(text("ALTER TABLE products DROP COLUMN barcode"))

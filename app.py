@@ -27,6 +27,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from models import (
     SOURCE_OFF,
+    AuthAttempt,
     SOURCE_QUICK,
     SOURCE_SEED,
     SOURCE_USER,
@@ -57,6 +58,7 @@ from models import (
 )
 import food_db
 import mailer
+from security import init_security
 from coach_agent import (
     APP_NAME,
     CHAT_MAX_CHARS,
@@ -192,6 +194,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     if test_config:
         app.config.update(test_config)
 
+    init_security(app)
     _configure_sqlite(app)
     db.init_app(app)
     migrate.init_app(app, db)
@@ -235,10 +238,16 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     @login_manager.user_loader
     def load_user(user_id: str) -> User | None:
+        """Cookies hold "<id>.<session_version>"; an old version means the session was ended."""
+        uid, _sep, version = (user_id or "").partition(".")
         try:
-            return db.session.get(User, int(user_id))
+            user = db.session.get(User, int(uid))
+            version_number = int(version)
         except (TypeError, ValueError):
             return None
+        if user is None or (user.session_version or 0) != version_number:
+            return None
+        return user
 
     register_routes(app)
     load_score_model(app)
@@ -635,21 +644,42 @@ def create_invite(trainer: User) -> TrainerInvite:
     return invite
 
 
-_FAILED_ATTEMPTS: dict[tuple, list[float]] = {}
 MAX_FAILURES = 5
 FAILURE_WINDOW_SECONDS = 60
+# Sign-in limits on top of the 5-per-minute one per (email, device address):
+LOGIN_IP_LIMIT = 30  # failures from one address over all emails per LOGIN_WIDE_WINDOW (password spraying)
+LOGIN_EMAIL_LIMIT = 30  # failures for one email from all addresses per LOGIN_WIDE_WINDOW (distributed guessing)
+LOGIN_WIDE_WINDOW = 15 * 60
+ATTEMPT_RETENTION = timedelta(days=1)
 
 
-def _rate_limited(key: tuple, limit: int = MAX_FAILURES) -> bool:
-    """True after `limit` recorded attempts for `key` within the window (per process, in memory)."""
-    now = time.monotonic()
-    recent = [t for t in _FAILED_ATTEMPTS.get(key, []) if now - t < FAILURE_WINDOW_SECONDS]
-    _FAILED_ATTEMPTS[key] = recent
-    return len(recent) >= limit
+def _attempt_key(key: tuple) -> str:
+    return ":".join(str(part) for part in key)[:320]
+
+
+def _rate_limited(key: tuple, limit: int = MAX_FAILURES, window: int = FAILURE_WINDOW_SECONDS) -> bool:
+    """True after `limit` recorded attempts for `key` within `window` seconds (stored in auth_attempts)."""
+    since = datetime.utcnow() - timedelta(seconds=window)
+    count = (
+        db.session.query(func.count(AuthAttempt.id))
+        .filter(AuthAttempt.key == _attempt_key(key), AuthAttempt.created_at >= since)
+        .scalar()
+    )
+    return count >= limit
 
 
 def _record_failure(key: tuple) -> None:
-    _FAILED_ATTEMPTS.setdefault(key, []).append(time.monotonic())
+    now = datetime.utcnow()
+    db.session.add(AuthAttempt(key=_attempt_key(key), created_at=now))
+    db.session.query(AuthAttempt).filter(AuthAttempt.created_at < now - ATTEMPT_RETENTION).delete(
+        synchronize_session=False
+    )
+    db_commit_with_retry()
+
+
+def client_address() -> str:
+    """The visitor's IP (from X-Forwarded-For only when TRUSTED_PROXY_COUNT says a proxy sets it)."""
+    return request.remote_addr or "unknown"
 
 
 MIN_PASSWORD_LENGTH = 8
@@ -857,8 +887,9 @@ def _migrate_profile_goals_schema() -> None:
 def upgrade_schema() -> None:
     """Bring the database to the latest migration.
 
-    A database made before migrations existed (tables but no alembic_version) is first patched the
-    old way to the baseline schema and marked with it, so its data is kept and nothing is recreated.
+    A SQLite database made before migrations existed (tables but no alembic_version) is first patched
+    the old way to the baseline schema and marked with it, so its data is kept and nothing is recreated;
+    the later migrations then run on it as on any other database.
     """
     from alembic.autogenerate import compare_metadata
     from alembic.migration import MigrationContext
@@ -867,13 +898,19 @@ def upgrade_schema() -> None:
 
     tables = set(inspect(db.engine).get_table_names())
     if tables and "alembic_version" not in tables:
-        db.create_all()
-        if db.engine.dialect.name == "sqlite":
-            _migrate_profile_goals_schema()
+        if db.engine.dialect.name != "sqlite":
+            raise click.ClickException(
+                "The database has tables but no migration history. Use an empty database."
+            )
+        baseline = _baseline_metadata()
+        for table in baseline.sorted_tables:  # tables that old init-db runs created with create_all()
+            if table.name not in tables:
+                table.create(db.engine)
+        _migrate_profile_goals_schema()
         # Only a database that really has the baseline schema may be marked with it; otherwise later
         # migrations would run against missing columns.
         with db.engine.connect() as conn:
-            diff = compare_metadata(MigrationContext.configure(conn), db.metadata)
+            diff = compare_metadata(MigrationContext.configure(conn), baseline)
         if diff:
             raise click.ClickException(
                 f"The database predates migrations and differs from the baseline schema in {len(diff)} "
@@ -881,6 +918,27 @@ def upgrade_schema() -> None:
             )
         stamp(revision=BASELINE_REVISION)
     upgrade()
+
+
+def _baseline_metadata():
+    """The schema of the baseline migration, built in a throwaway in-memory SQLite database."""
+    from alembic.config import Config
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import MetaData, create_engine
+
+    config = Config()
+    config.set_main_option("script_location", MIGRATIONS_DIR)
+    baseline = ScriptDirectory.from_config(config).get_revision(BASELINE_REVISION)
+    engine = create_engine("sqlite://")
+    metadata = MetaData()
+    with engine.begin() as conn:
+        with Operations.context(MigrationContext.configure(conn)):
+            baseline.module.upgrade()
+        metadata.reflect(conn)
+    engine.dispose()
+    return metadata
 
 
 def register_routes(app: Flask) -> None:
@@ -923,7 +981,12 @@ def register_routes(app: Flask) -> None:
         if request.method == "POST":
             email = request.form.get("email", "").strip().lower()
             password = request.form.get("password", "")
-            if _rate_limited(("login", email)):
+            ip = client_address()
+            if (
+                _rate_limited(("login", email, ip))
+                or _rate_limited(("login-ip", ip), LOGIN_IP_LIMIT, LOGIN_WIDE_WINDOW)
+                or _rate_limited(("login-email", email), LOGIN_EMAIL_LIMIT, LOGIN_WIDE_WINDOW)
+            ):
                 error = _("Too many attempts. Please wait a minute and try again.")
             else:
                 user = User.query.filter_by(email=email).first()
@@ -931,7 +994,8 @@ def register_routes(app: Flask) -> None:
                     login_user(user, remember=True)
                     flash(_("Welcome back!"), "success")
                     return redirect(next_url or url_for("index"))
-                _record_failure(("login", email))
+                for key in (("login", email, ip), ("login-ip", ip), ("login-email", email)):
+                    _record_failure(key)
                 error = _("Invalid email or password.")
 
         return render_template(
@@ -1096,7 +1160,9 @@ def register_routes(app: Flask) -> None:
                 errors["new_password"] = _("Password must be at least %(n)s characters.", n=MIN_PASSWORD_LENGTH)
             if not errors:
                 current_user.password_hash = generate_password_hash(new)
+                current_user.end_other_sessions()
                 db.session.commit()
+                login_user(current_user._get_current_object(), remember=True)  # keep this device signed in
                 flash(_("Password changed."), "success")
                 return redirect(account_home())
         return render_template(
@@ -1139,6 +1205,7 @@ def register_routes(app: Flask) -> None:
                 user.password_hash = generate_password_hash(new)
                 if user.email_verified_at is None:
                     user.email_verified_at = datetime.utcnow()  # the link proved the address
+                user.end_other_sessions()
                 db.session.commit()
                 login_user(user, remember=True)
                 flash(_("Password changed."), "success")

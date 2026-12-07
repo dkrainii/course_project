@@ -607,4 +607,24 @@
     }
   });
 
+
+  /* ---------- Small declarative behaviours (the CSP forbids inline onclick/onchange) ---------- */
+  // <button data-fill="input-id" data-value="text">: puts the text into that input.
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-fill]');
+    if (!btn) return;
+    const input = document.getElementById(btn.dataset.fill);
+    if (input) { input.value = btn.dataset.value || ''; input.dispatchEvent(new Event('input', { bubbles: true })); }
+  });
+  // <input type="date" data-showpicker>: opens the native picker on click.
+  document.addEventListener('click', (e) => {
+    const input = e.target.closest('input[data-showpicker]');
+    if (input) { try { input.showPicker(); } catch (_) {} }
+  });
+  // <input data-autosubmit>: submits its form when the value changes.
+  document.addEventListener('change', (e) => {
+    const input = e.target.closest('[data-autosubmit]');
+    if (input && input.form) input.form.submit();
+  });
+
 })();

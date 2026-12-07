@@ -208,5 +208,5 @@
 {% endblock %}
 
 {% block scripts %}
-{% if not trainer %}<script src="{{ url_for('static', filename='js/trainer_link.js') }}" defer></script>{% endif %}
+{% if not trainer %}<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/trainer_link.js') }}" defer></script>{% endif %}
 {% endblock %}

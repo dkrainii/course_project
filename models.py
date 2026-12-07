@@ -24,6 +24,9 @@ class User(UserMixin, db.Model):
     language: Mapped[str | None] = mapped_column(db.String(5), nullable=True)  # "en" | "uk"; None = browser default
     consented_at: Mapped[datetime | None] = mapped_column(db.DateTime)  # health-data consent at sign-up
     email_verified_at: Mapped[datetime | None] = mapped_column(db.DateTime)  # set by the confirmation link
+    # Part of every session and remember-me cookie; raising it signs the user out on all devices
+    # (done when the password changes or is reset).
+    session_version: Mapped[int] = mapped_column(db.Integer, nullable=False, default=0, server_default="0")
 
     trainer: Mapped["User | None"] = relationship(
         "User",
@@ -41,6 +44,14 @@ class User(UserMixin, db.Model):
     food_logs: Mapped[list["FoodLog"]] = relationship(back_populates="user")
     workouts: Mapped[list["Workout"]] = relationship(back_populates="user")
     reports: Mapped[list["Report"]] = relationship(back_populates="user")
+
+    def get_id(self) -> str:
+        """Flask-Login identity stored in cookies: "<id>.<session_version>"."""
+        return f"{self.id}.{self.session_version or 0}"
+
+    def end_other_sessions(self) -> None:
+        """Invalidate every existing session and remember-me cookie (the caller signs in again)."""
+        self.session_version = (self.session_version or 0) + 1
 
     def __repr__(self) -> str:
         return f"<User {self.email}>"
@@ -404,3 +415,16 @@ class TrainerInvite(db.Model):
     @staticmethod
     def new_code() -> str:
         return "".join(secrets.choice(INVITE_ALPHABET) for _ in range(INVITE_LENGTH))
+
+
+class AuthAttempt(db.Model):
+    """One counted attempt for rate limiting (failed sign-in, email sent, photo recognised).
+
+    Kept in the database so limits survive restarts and are shared by every server process.
+    """
+
+    __tablename__ = "auth_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(db.String(320), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)

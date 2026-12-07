@@ -62,7 +62,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     const btn = document.getElementById('togglePassword');
     const input = document.getElementById('password');

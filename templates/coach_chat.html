@@ -96,5 +96,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/coach_chat.js') }}"></script>
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/coach_chat.js') }}"></script>
 {% endblock %}

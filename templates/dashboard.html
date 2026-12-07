@@ -586,7 +586,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
   const macrosData = {{ chart_macros_json|safe }};
   const caloriesData = {{ chart_calories_json|safe }};
   const qualityData = {{ diet_quality|tojson }};
