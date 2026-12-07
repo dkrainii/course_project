@@ -19,7 +19,7 @@
     if (window.ZXing) return Promise.resolve();
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+      s.src = '/static/vendor/zxing.min.js';
       s.onload = resolve; s.onerror = reject;
       document.head.appendChild(s);
     });

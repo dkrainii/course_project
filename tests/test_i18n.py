@@ -3,6 +3,7 @@ import re
 from datetime import date
 from pathlib import Path
 
+import pytest
 from babel.messages.pofile import read_po
 
 import coach_agent
@@ -66,7 +67,7 @@ def test_dashboard_dates_plurals_and_js_strings(app, client):
         product = Product.query.first()
         for offset in range(5):
             db.session.add(FoodLog(user_id=user.id, date=date.fromordinal(today.toordinal() - offset),
-                                   meal_type="lunch", product_id=product.id, portion_grams=100))
+                                   product_id=product.id, portion_grams=100))
         db.session.commit()
     login(client, "uk@user.test")
     _set_lang(client, "uk", "/dashboard")
@@ -124,7 +125,7 @@ def _catalogue_fixture(app):
         db.session.add_all([ua, us])
         db.session.flush()
         breast = Product.query.filter_by(name="Chicken breast").one()
-        db.session.add(FoodLog(user_id=user.id, date=date.today(), meal_type="lunch", product_id=breast.id,
+        db.session.add(FoodLog(user_id=user.id, date=date.today(), product_id=breast.id,
                                portion_grams=150))
         db.session.commit()
         return breast.id
@@ -166,6 +167,7 @@ def test_coach_sees_product_names_in_the_athletes_language(app):
         assert "Carpathian yogurt" in en_tools.run("search_catalogue", {"query": "карпатський"})
 
 
+@pytest.mark.sqlite_only
 def test_migration_adds_the_ukrainian_name_column(app):
     from sqlalchemy import text
 

@@ -11,16 +11,14 @@
   {% set cal_pct = (calories_in / targets.calories * 100) %}
   {% set cal_ring = [cal_pct, 100]|min %}
   {% set cal_over = calories_in > targets.calories %}
-  {% set cal_left = targets.calories - calories_in %}
 {% else %}
-  {% set cal_pct = 0 %}{% set cal_ring = 0 %}{% set cal_over = false %}{% set cal_left = none %}
+  {% set cal_pct = 0 %}{% set cal_ring = 0 %}{% set cal_over = false %}
 {% endif %}
 {% set macros = [
-  (_('Protein'), proteins_g, targets.proteins if targets else none, 'bg-protein', 'bg-sky-500/15'),
-  (_('Fat'),     fats_g,     targets.fats     if targets else none, 'bg-fat',     'bg-amber-500/15'),
-  (_('Carbs'),   carbs_g,    targets.carbs    if targets else none, 'bg-carbs',   'bg-indigo-500/15'),
+  (_('Protein'), proteins_g, targets.proteins if targets else none, 'bg-protein'),
+  (_('Fat'),     fats_g,     targets.fats     if targets else none, 'bg-fat'),
+  (_('Carbs'),   carbs_g,    targets.carbs    if targets else none, 'bg-carbs'),
 ] %}
-{% set meal_order = ['breakfast', 'lunch', 'dinner', 'snack'] %}
 {% set day_url = url_for('dashboard', date=selected_date.isoformat()) %}
 
 {# ============================================================ TODAY #}
@@ -29,169 +27,132 @@
 
   {# Install banner (Android prompt / iOS instructions); hidden until the browser allows it #}
   <div data-install data-install-banner hidden class="{{ ui.card }} mb-4 flex items-center gap-3 p-3 pr-2">
-    <img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="" class="h-11 w-11 rounded-xl">
+    <img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="" class="h-11 w-11 rounded">
     <div class="min-w-0 flex-1">
       <p class="text-[15px] font-semibold">{{ _('Install the app') }}</p>
       <p class="text-[13px] text-fg-muted">{{ _('Full screen, right from your Home Screen') }}</p>
     </div>
-    <button type="button" data-install-action class="{{ ui.btn_primary }} !h-9 !px-4 !text-sm">{{ _('Install') }}</button>
-    <button type="button" data-install-dismiss aria-label="{{ _('Dismiss') }}" class="press inline-flex h-9 w-9 items-center justify-center rounded-full text-fg-subtle">
+    <button type="button" data-install-action class="{{ ui.btn_primary }} !h-9 !px-4">{{ _('Install') }}</button>
+    <button type="button" data-install-dismiss aria-label="{{ _('Dismiss') }}" class="press inline-flex h-11 w-11 items-center justify-center rounded text-fg-muted hover:bg-surface-2 hover:text-fg">
       <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
     </button>
   </div>
 
-  {% if recommendations %}
-  <a href="#coach" data-tab="coach" class="press mb-4 flex items-center gap-3 rounded-2xl bg-violet-500/10 px-4 min-h-[52px]">
-    <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-violet-600 text-white text-sm font-semibold">{{ recommendations|length }}</span>
-    <span class="flex-1 text-[15px] font-medium text-violet-800 dark:text-violet-200">{{ ngettext('New recommendation from your coach', 'New recommendations from your coach', recommendations|length) }}</span>
-    <svg class="w-4 h-4 text-violet-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg>
+  {% if recommendations_unread %}
+  <a href="#coach" data-tab="coach" class="press mb-4 flex items-center gap-3 rounded border-t-2 border-rule bg-surface px-4 min-h-[52px] hover:bg-surface-2">
+    <span class="inline-flex h-8 min-w-[2rem] px-1 shrink-0 items-center justify-center rounded bg-primary text-on-primary font-display text-lg">{{ recommendations_unread }}</span>
+    <span class="flex-1 text-[15px] font-medium">{{ ngettext('New advice from your trainer', 'New advice from your trainer', recommendations_unread) }}</span>
+    <svg class="w-4 h-4 text-fg-muted" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg>
   </a>
   {% endif %}
 
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
-    {# ---------- Rings ---------- #}
-    <section class="{{ ui.card }} p-5 sm:p-7 lg:col-span-2" aria-labelledby="today-heading">
-      <div class="flex items-start justify-between gap-3 mb-5">
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 id="today-heading" class="{{ ui.h2 }}">{{ _('Nutrition') }}</h2>
-            {% if streak.current %}
-            <span class="{{ ui.badge }} gap-1 !py-0.5 bg-orange-500/15 text-orange-700 dark:text-orange-300"
-                  title="{{ ngettext('Best streak: %(num)d day', 'Best streak: %(num)d days', streak.best) }}">
-              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12.963 2.286a.75.75 0 0 0-1.071-.136 9.742 9.742 0 0 0-3.539 6.176 7.547 7.547 0 0 1-1.705-1.715.75.75 0 0 0-1.152-.082A9 9 0 1 0 15.68 4.534a7.46 7.46 0 0 1-2.717-2.248ZM15.75 14.25a3.75 3.75 0 1 1-7.313-1.172c.628.465 1.35.81 2.133 1a5.99 5.99 0 0 1 1.925-3.546 3.75 3.75 0 0 1 3.255 3.718Z" clip-rule="evenodd"/></svg>
-              {{ ngettext('%(num)d-day streak', '%(num)d-day streak', streak.current) }}
-            </span>
-            {% endif %}
-          </div>
-          {% if targets %}
-          <p class="text-[13px] text-fg-muted mt-0.5">{{ _(targets.goal_label) }} · {% if targets.is_adaptive %}{{ _('Adaptive target from check-in') }}{% else %}{{ _('BMR %(bmr)s · TDEE %(tdee)s', bmr=targets.bmr, tdee=targets.tdee) }}{% endif %}</p>
-          {% else %}
-          <p class="text-[13px] text-fg-muted mt-0.5">{{ _('Complete your profile to unlock targets') }}</p>
-          {% endif %}
-        </div>
-        <a href="{{ url_for('profile_page') }}" class="press shrink-0 inline-flex h-9 items-center rounded-full bg-primary/10 px-3 text-sm font-semibold text-primary">
-          {{ _('Targets') if targets else _('Set up') }}
-        </a>
+  {# ---------- The day in figures: kcal set big, the macros as a ruled sheet ---------- #}
+  <section class="{{ ui.card }}" aria-labelledby="today-heading">
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-7 pt-5">
+      <div class="flex flex-wrap items-center gap-3">
+        <h2 id="today-heading" class="{{ ui.h2 }}">{{ _('Nutrition') }}</h2>
+        {% if streak.current %}
+        <span class="{{ ui.badge }} gap-1 bg-canvas text-fg"
+              title="{{ ngettext('Best streak: %(num)d day', 'Best streak: %(num)d days', streak.best) }}">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12.963 2.286a.75.75 0 0 0-1.071-.136 9.742 9.742 0 0 0-3.539 6.176 7.547 7.547 0 0 1-1.705-1.715.75.75 0 0 0-1.152-.082A9 9 0 1 0 15.68 4.534a7.46 7.46 0 0 1-2.717-2.248ZM15.75 14.25a3.75 3.75 0 1 1-7.313-1.172c.628.465 1.35.81 2.133 1a5.99 5.99 0 0 1 1.925-3.546 3.75 3.75 0 0 1 3.255 3.718Z" clip-rule="evenodd"/></svg>
+          {{ ngettext('%(num)d-day streak', '%(num)d-day streak', streak.current) }}
+        </span>
+        {% endif %}
       </div>
-
-      <div class="flex flex-col sm:flex-row items-center gap-7">
-        <div class="relative shrink-0 w-44 h-44" role="img"
-             aria-label="{% if targets %}{{ _('%(eaten).0f kcal eaten of %(target)s kcal target', eaten=calories_in, target=targets.calories) }}{% else %}{{ _('%(eaten).0f kcal eaten', eaten=calories_in) }}{% endif %}">
-          <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90" aria-hidden="true">
-            <circle cx="60" cy="60" r="52" fill="none" stroke="rgb(249 115 22 / .16)" stroke-width="13"/>
-            {% if cal_ring > 0 %}
-            <circle class="ring-progress" cx="60" cy="60" r="52" fill="none"
-                    stroke="{{ '#EF4444' if cal_over else '#F97316' }}" stroke-width="13" stroke-linecap="round"
-                    pathLength="100" stroke-dasharray="100 100" stroke-dashoffset="{{ 100 - cal_ring }}"/>
-            {% endif %}
-          </svg>
-          <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span class="text-[34px] leading-none font-bold tracking-tight tabular-nums">{{ "%.0f"|format(calories_in) }}</span>
-            <span class="mt-1 text-xs font-medium text-fg-muted">{% if targets %}{{ _('of %(n)s kcal', n=targets.calories) }}{% else %}{{ _('kcal eaten') }}{% endif %}</span>
-            {% if cal_left is not none %}
-            <span class="mt-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold
-                         {{ 'bg-red-500/15 text-red-600 dark:text-red-400' if cal_over else 'bg-orange-500/15 text-orange-700 dark:text-orange-300' }}">
-              {% if cal_over %}{{ _('%(n).0f over', n=-cal_left) }}{% else %}{{ _('%(n).0f left', n=cal_left) }}{% endif %}
-            </span>
-            {% endif %}
-          </div>
-        </div>
-
-        <ul class="w-full flex-1 space-y-5">
-          {% for name, eaten, target, fill, track in macros %}
-          {% set pct = ([eaten / target * 100, 100]|min) if target else 0 %}
-          <li>
-            <div class="flex items-baseline justify-between mb-2">
-              <span class="flex items-center gap-2 text-[15px] font-medium">
-                <span class="h-2.5 w-2.5 rounded-full {{ fill }}" aria-hidden="true"></span>{{ name }}
-              </span>
-              <span class="text-sm tabular-nums text-fg-muted">
-                <strong class="font-semibold text-fg">{{ eaten }}</strong>{% if target %} / {{ target }}{% endif %} {{ _('g') }}
-              </span>
-            </div>
-            <div class="h-2.5 rounded-full {{ track }} overflow-hidden" role="progressbar"
-                 aria-label="{{ name }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct|round|int }}">
-              <div class="bar-fill h-full rounded-full {{ fill }}" style="width: {{ pct }}%"></div>
-            </div>
-          </li>
-          {% endfor %}
-        </ul>
-      </div>
-
-      {# Quick actions #}
-      <div class="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
-        <a href="{{ url_for('log_food', date=selected_date.isoformat()) }}"
-           class="press flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-orange-500/10 min-h-[76px] text-[13px] font-semibold text-orange-700 dark:text-orange-300">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-          {{ _('Food') }}
-        </a>
-        <button type="button" data-sheet-open="workoutSheet"
-                class="press flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-emerald-500/10 min-h-[76px] text-[13px] font-semibold text-emerald-700 dark:text-emerald-300">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg>
-          {{ _('Workout') }}
-        </button>
-        <button type="button" id="openMicroModal" data-sheet-open="microModal"
-                class="press flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-surface-2 min-h-[76px] text-[13px] font-semibold text-fg">
-          <svg class="w-6 h-6 text-fg-muted" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 0-6.23-.693L5 14.5m14.8.8 1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0 1 12 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5"/></svg>
-          {{ _('Micros') }}
-        </button>
-      </div>
-    </section>
-
-    {# ---------- Energy balance ---------- #}
-    <div class="grid grid-cols-2 lg:grid-cols-1 gap-4 lg:gap-6">
-      <div class="{{ ui.card }} p-4 sm:p-6">
-        <p class="flex items-center gap-1.5 text-[13px] font-semibold text-energy">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.362 5.214A8.252 8.252 0 0 1 12 21 8.25 8.25 0 0 1 6.038 7.047 8.287 8.287 0 0 0 9 9.601a8.983 8.983 0 0 1 3.361-6.867 8.21 8.21 0 0 0 3 2.48Z"/></svg>
-          {{ _('Burned') }}
-        </p>
-        <p class="mt-2 text-[28px] leading-none font-bold tracking-tight tabular-nums">{{ calories_burned }}</p>
-        <p class="mt-1 text-xs font-medium text-fg-muted">{{ _('kcal from workouts') }}</p>
-      </div>
-      <div class="{{ ui.card }} p-4 sm:p-6">
-        <p class="flex items-center gap-1.5 text-[13px] font-semibold {{ 'text-amber-600 dark:text-amber-400' if net_calories >= 0 else 'text-emerald-600 dark:text-emerald-400' }}">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"/></svg>
-          {{ _('Net') }}
-        </p>
-        <p class="mt-2 text-[28px] leading-none font-bold tracking-tight tabular-nums">{{ net_calories }}</p>
-        <p class="mt-1 text-xs font-medium text-fg-muted">{{ _('kcal eaten − burned') }}</p>
-      </div>
+      <a href="{{ url_for('profile_page') }}" class="press inline-flex min-h-[44px] items-center text-sm font-medium text-link underline underline-offset-4 decoration-1 hover:text-fg">
+        {{ _('Targets') if targets else _('Set up') }}
+      </a>
     </div>
-  </div>
+    {% if not targets %}
+    <p class="px-5 sm:px-7 text-[13px] text-fg-muted">{{ _('Complete your profile to unlock targets') }}</p>
+    {% endif %}
+
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-6 lg:gap-10 px-5 sm:px-7 pt-4 pb-6">
+      {# kcal: one figure and one bar #}
+      <div>
+        <p class="flex items-baseline gap-3">
+          <span class="figure text-[88px] sm:text-[112px] {{ 'text-error' if cal_over else 'text-fg' }}">{{ "%.0f"|format(calories_in) }}</span>
+          <span class="text-[15px] text-fg-muted">{% if targets %}{{ _('of %(n)s kcal', n=targets.calories) }}{% else %}{{ _('kcal eaten') }}{% endif %}</span>
+        </p>
+        <div class="mt-4 h-2 bg-track" role="progressbar"
+             aria-label="{% if targets %}{{ _('%(eaten).0f kcal eaten of %(target)s kcal target', eaten=calories_in, target=targets.calories) }}{% else %}{{ _('%(eaten).0f kcal eaten', eaten=calories_in) }}{% endif %}"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ cal_ring|round|int }}">
+          <div class="bar-fill h-full {{ 'bg-error' if cal_over else 'bg-kcal' }}" data-pct="{{ cal_ring }}"></div>
+        </div>
+      </div>
+
+      {# Macros: name, grams eaten of target, a bar each; parted by hairlines #}
+      <ul class="border-t border-line">
+        {% for name, eaten, target, fill in macros %}
+        {% set pct = ([eaten / target * 100, 100]|min) if target else 0 %}
+        <li class="border-b border-line py-3">
+          <div class="flex items-baseline justify-between gap-3 mb-2">
+            <span class="flex items-center gap-2 text-[15px] font-medium">
+              <span class="h-2.5 w-2.5 {{ fill }}" aria-hidden="true"></span>{{ name }}
+            </span>
+            <span class="font-mono text-[15px] tabular-nums text-fg-muted">
+              <strong class="font-medium text-fg">{{ eaten }}</strong>{% if target %} / {{ target }}{% endif %} {{ _('g') }}
+            </span>
+          </div>
+          <div class="h-1.5 bg-track" role="progressbar"
+               aria-label="{{ name }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct|round|int }}">
+            <div class="bar-fill h-full {{ fill }}" data-pct="{{ pct }}"></div>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    {# Energy balance: two figures on one ruled row #}
+    <dl class="grid grid-cols-2 border-t border-line">
+      <div class="px-5 sm:px-7 py-4">
+        <dt class="text-[13px] font-medium text-fg-muted">{{ _('Burned') }}</dt>
+        <dd class="mt-1 flex flex-wrap items-baseline gap-x-2"><span class="figure text-[40px]">{{ calories_burned }}</span><span class="text-[13px] text-fg-muted">{{ _('kcal from workouts') }}</span></dd>
+      </div>
+      <div class="px-5 sm:px-7 py-4 border-l border-line">
+        <dt class="text-[13px] font-medium text-fg-muted">{{ _('Net') }}</dt>
+        <dd class="mt-1 flex flex-wrap items-baseline gap-x-2"><span class="figure text-[40px]">{{ net_calories }}</span><span class="text-[13px] text-fg-muted">{{ _('kcal eaten − burned') }}</span></dd>
+      </div>
+    </dl>
+
+    {# Quick actions #}
+    <div class="flex flex-wrap gap-2 border-t border-line px-5 sm:px-7 py-4">
+      <a href="{{ url_for('log_food', date=selected_date.isoformat()) }}" class="{{ ui.btn_primary }}">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+        {{ _('Food') }}
+      </a>
+      <button type="button" data-sheet-open="workoutSheet" class="{{ ui.btn_secondary }}">
+        {{ _('Workout') }}
+      </button>
+      <button type="button" id="openMicroModal" data-sheet-open="microModal" class="{{ ui.btn_ghost }}">
+        {{ _('Micros') }}
+      </button>
+    </div>
+  </section>
 
   {# ---------- Water & weight ---------- #}
   <div class="mt-4 lg:mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 lg:gap-6">
     <section data-water class="{{ ui.card }} p-5 sm:p-6" aria-labelledby="water-heading">
-      <div class="flex items-center gap-4">
-        <div class="relative shrink-0 w-[72px] h-[72px]" aria-hidden="true">
-          <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90">
-            <circle cx="60" cy="60" r="50" fill="none" stroke="rgb(14 165 233 / .16)" stroke-width="16"/>
-            <circle data-water-ring class="ring-progress" cx="60" cy="60" r="50" fill="none"
-                    stroke="#0EA5E9" stroke-width="16" stroke-linecap="round" pathLength="100"
-                    stroke-dasharray="100 100" stroke-dashoffset="{{ 100 - water.pct }}"
-                    style="opacity: {{ 1 if water.pct > 0 else 0 }}"/>
-          </svg>
-          <span class="absolute inset-0 flex items-center justify-center text-sky-500">
-            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.69c-.28 0-.55.12-.74.33C9.64 4.79 5 10.2 5 14.5a7 7 0 0 0 14 0c0-4.3-4.64-9.71-6.26-11.48a1 1 0 0 0-.74-.33Z"/></svg>
-          </span>
-        </div>
-        <div class="min-w-0 flex-1">
-          <h2 id="water-heading" class="{{ ui.h2 }}">{{ _('Water') }}</h2>
-          <p class="mt-0.5 text-sm text-fg-muted tabular-nums" data-water-status role="status" aria-atomic="true">
-            <strong class="text-[22px] leading-none font-bold tracking-tight text-fg" data-water-total>{{ water.total|numberformat }}</strong>
-            / <span data-water-goal>{{ water.goal|numberformat }}</span> {{ _('ml') }}
-          </p>
-        </div>
-      </div>
+      <h2 id="water-heading" class="{{ ui.h2 }}">{{ _('Water') }}</h2>
+      <p class="mt-3 flex items-baseline gap-2 text-[15px] text-fg-muted tabular-nums" data-water-status role="status" aria-atomic="true">
+        <strong class="figure text-[48px] text-fg" data-water-total>{{ water.total|numberformat }}</strong>
+        <span>/ <span data-water-goal>{{ water.goal|numberformat }}</span> {{ _('ml') }}</span>
+      </p>
+      <svg class="mt-3 block w-full h-1.5" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+        <line x1="0" y1="3" x2="100" y2="3" class="stroke-track" stroke-width="6"/>
+        <line data-water-ring class="ring-progress stroke-protein" x1="0" y1="3" x2="100" y2="3" stroke-width="6"
+              pathLength="100" stroke-dasharray="100 100" stroke-dashoffset="{{ 100 - water.pct }}"
+              opacity="{{ 1 if water.pct > 0 else 0 }}"/>
+      </svg>
       {% if selected_date <= today %}
-      <div class="mt-4 grid grid-cols-3 gap-2">
+      <div class="mt-5 grid grid-cols-3 gap-2">
         {% for ml in [250, 500] %}
         <form method="post" action="{{ url_for('add_water') }}" data-water-form>
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="date" value="{{ selected_date.isoformat() }}">
           <input type="hidden" name="amount_ml" value="{{ ml }}">
           <button type="submit" aria-label="Add {{ ml }} ml of water"
-                  class="press w-full min-h-[44px] rounded-xl bg-sky-500/10 text-[15px] font-semibold text-sky-700 dark:text-sky-300">+{{ ml }}</button>
+                  class="press w-full min-h-[44px] rounded border-2 border-fg font-mono text-[15px] text-fg hover:bg-surface-2 active:bg-surface-2">+{{ ml }}</button>
         </form>
         {% endfor %}
         <form method="post" action="{{ url_for('undo_water') }}" data-water-form>
@@ -199,7 +160,7 @@
           <input type="hidden" name="date" value="{{ selected_date.isoformat() }}">
           <button type="submit" data-water-undo {% if not water.can_undo %}disabled{% endif %}
                   aria-label="{{ _('Undo last water entry') }}"
-                  class="press w-full min-h-[44px] rounded-xl bg-surface-2 text-[15px] font-semibold text-fg-muted disabled:opacity-40">{{ _('Undo') }}</button>
+                  class="press w-full min-h-[44px] rounded text-[15px] font-medium text-fg-muted hover:bg-surface-2 hover:text-fg disabled:opacity-55">{{ _('Undo') }}</button>
         </form>
       </div>
       {% else %}
@@ -210,80 +171,57 @@
     {% set wl_weight = weight_log.weight if weight_log else (profile.weight|float|round(1) if profile and profile.weight else none) %}
     <section class="{{ ui.card }} p-5 sm:p-6 flex flex-col" aria-labelledby="weight-card-heading">
       <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0">
-          <h2 id="weight-card-heading" class="{{ ui.h2 }}">{{ _('Weight') }}</h2>
-          <p class="mt-0.5 text-sm text-fg-muted tabular-nums">
-            {% if wl_weight is not none %}
-            <strong class="text-[22px] leading-none font-bold tracking-tight text-fg">{{ wl_weight }}</strong> {{ _('kg') }}
-            {% else %}{{ _('No weigh-ins yet') }}{% endif %}
-          </p>
-        </div>
-        <button type="button" data-sheet-open="weightSheet"
-                class="press shrink-0 inline-flex min-h-[44px] items-center gap-1 rounded-full bg-primary/10 px-4 text-sm font-semibold text-primary">
+        <h2 id="weight-card-heading" class="{{ ui.h2 }}">{{ _('Weight') }}</h2>
+        <button type="button" data-sheet-open="weightSheet" class="{{ ui.btn_secondary }} !h-10 !px-3 !text-[16px]">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
           {{ _('Log') }}
         </button>
       </div>
-      <p class="mt-auto pt-4 text-[13px] text-fg-muted">
+      <p class="mt-1 flex items-baseline gap-2 text-[15px] text-fg-muted tabular-nums">
+        {% if wl_weight is not none %}
+        <strong class="figure text-[48px] text-fg">{{ wl_weight }}</strong> {{ _('kg') }}
+        {% else %}{{ _('No weigh-ins yet') }}{% endif %}
+      </p>
+      <div class="mt-auto pt-4 text-[13px] text-fg-muted">
         {% if weight_log %}
           {% set ch = weight_log.change_7d %}
           {% if ch is not none %}
             {% set toward = active_goal and ((active_goal.goal_type == 'weight_loss' and ch < 0) or (active_goal.goal_type == 'muscle_gain' and ch > 0)) %}
-            <span class="font-semibold tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if toward else 'text-fg' }}">{{ _('%(n)s kg', n='%+.1f'|format(ch)) }}</span> {{ _('vs a week earlier') }} ·
+            <p><span class="font-mono tabular-nums {{ 'text-link' if toward else 'text-fg' }}">{{ _('%(n)s kg', n='%+.1f'|format(ch)) }}</span> {{ _('vs a week earlier') }}</p>
           {% endif %}
-          {% if weight_log.date == today %}{{ _('Last weigh-in today') }}{% else %}{{ _('Last weigh-in %(day)s', day=weight_log.date|ldate) }}{% endif %}
-        {% elif wl_weight is not none %}
-          {{ _('From your profile · log weigh-ins to track the trend') }}
-        {% else %}
-          {{ _('Log your first weigh-in to track the trend') }}
+          <p>{% if weight_log.date == today %}{{ _('Last weigh-in today') }}{% else %}{{ _('Last weigh-in %(day)s', day=weight_log.date|ldate) }}{% endif %}</p>
+        {% elif wl_weight is none %}
+          <p>{{ _('Log your first weigh-in to track the trend') }}</p>
         {% endif %}
-      </p>
+      </div>
     </section>
   </div>
 
-  {# ---------- Meals (grouped by meal type) ---------- #}
-  <section class="mt-7" aria-labelledby="meals-heading">
-    <div class="flex items-center justify-between mb-2 px-1">
-      <h2 id="meals-heading" class="{{ ui.h2 }}">{{ _('Meals') }}</h2>
-      <a href="{{ url_for('log_food', date=selected_date.isoformat()) }}" class="press inline-flex h-9 items-center gap-1 rounded-full px-3 text-sm font-semibold text-primary hover:bg-primary/10">
+  {# ---------- Food entries of the day ---------- #}
+  <section class="mt-8" aria-labelledby="meals-heading">
+    <div class="flex items-center justify-between mb-3 px-1">
+      <h2 id="meals-heading" class="{{ ui.h2 }}">{{ _('Food') }}</h2>
+      <a href="{{ url_for('log_food', date=selected_date.isoformat()) }}" class="press inline-flex min-h-[44px] items-center gap-1 px-2 text-sm font-medium text-link hover:text-fg">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
         {{ _('Add') }}
       </a>
     </div>
 
     {% if food_logs %}
-    <div class="space-y-3">
-      {% set others = food_logs|rejectattr('meal_type', 'in', meal_order)|list %}
-      {% for m in meal_order + (['other'] if others else []) %}
-      {% set items = others if m == 'other' else food_logs|selectattr('meal_type', 'equalto', m)|list %}
-      {% if items %}
-      <div class="{{ ui.list }}">
-        <div class="flex items-center justify-between px-4 sm:px-5 py-2.5 bg-surface">
-          <span class="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-fg-muted">
-            <span class="h-2 w-2 rounded-full {{ ui.meal_dots.get(m, 'bg-slate-400') }}" aria-hidden="true"></span>{{ _(m|capitalize) }}
-          </span>
-          <span class="text-[13px] font-semibold tabular-nums text-fg-muted">{{ _('%(n).0f kcal', n=items|sum(attribute='calories')) }}</span>
-        </div>
-        {% for log in items %}{{ ui.food_row(log, day_url) }}{% endfor %}
-      </div>
-      {% endif %}
-      {% endfor %}
+    <div class="{{ ui.list }}">
+      {% for log in food_logs %}{{ ui.food_row(log, day_url) }}{% endfor %}
     </div>
     {% else %}
     <div class="{{ ui.card }} px-6 py-10 text-center">
-      <span class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500/10 text-kcal">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-      </span>
-      <p class="mt-3 text-[15px] font-semibold">{{ _('No meals logged for this day') }}</p>
+      <p class="text-[15px] font-semibold">{{ _('No meals logged for this day') }}</p>
       <p class="mt-1 text-sm text-fg-muted">{{ _('Add a meal to fill your rings.') }}</p>
       <div class="mt-5 flex flex-col sm:flex-row items-center justify-center gap-2">
         <a href="{{ url_for('log_food', date=selected_date.isoformat()) }}" class="{{ ui.btn_primary }} w-full sm:w-auto">{{ _('Log food') }}</a>
-        {% if copy_from_meals %}
-        {% set copy_count = copy_from_meals.values()|sum(attribute='count') %}
+        {% if copy_from_day %}
+        {% set copy_count = copy_from_day.count %}
         <form method="post" action="{{ url_for('copy_meals') }}" class="w-full sm:w-auto">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="date" value="{{ selected_date.isoformat() }}">
-          <input type="hidden" name="meal_type" value="all">
           <input type="hidden" name="next" value="{{ day_url }}">
           <button type="submit" class="{{ ui.btn_secondary }} w-full sm:w-auto">
             {{ ngettext('Copy yesterday · %(num)d item', 'Copy yesterday · %(num)d items', copy_count) }}
@@ -296,10 +234,10 @@
   </section>
 
   {# ---------- Workouts ---------- #}
-  <section class="mt-7" aria-labelledby="workouts-heading">
-    <div class="flex items-center justify-between mb-2 px-1">
+  <section class="mt-8" aria-labelledby="workouts-heading">
+    <div class="flex items-center justify-between mb-3 px-1">
       <h2 id="workouts-heading" class="{{ ui.h2 }}">{{ _('Workouts') }}</h2>
-      <button type="button" data-sheet-open="workoutSheet" class="press inline-flex h-9 items-center gap-1 rounded-full px-3 text-sm font-semibold text-primary hover:bg-primary/10">
+      <button type="button" data-sheet-open="workoutSheet" class="press inline-flex min-h-[44px] items-center gap-1 px-2 text-sm font-medium text-link hover:text-fg">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
         {{ _('Add') }}
       </button>
@@ -307,15 +245,20 @@
     {% if workouts %}
     <div class="{{ ui.list }}">
       {% for w in workouts %}
-      <div class="{{ ui.list_row }}">
-        <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg>
-        </span>
+      <div class="{{ ui.list_row }} pr-2 sm:pr-3">
         <div class="min-w-0 flex-1">
           <p class="truncate text-[15px] font-medium">{{ w.type }}</p>
-          <p class="text-[13px] text-fg-muted tabular-nums">{{ _('%(n)s min', n=w.duration_minutes) }}</p>
+          <p class="font-mono text-[13px] text-fg-muted tabular-nums">{{ _('%(n)s min', n=w.duration_minutes) }}</p>
         </div>
-        <p class="shrink-0 text-[15px] font-semibold tabular-nums text-energy">{{ w.calories_burned }} <span class="text-xs font-medium text-fg-muted">{{ _('kcal') }}</span></p>
+        <p class="shrink-0 text-right font-mono text-[15px] tabular-nums">{{ '%g'|format(w.calories_burned|float) }} <span class="font-sans text-[13px] text-fg-muted">{{ _('kcal') }}</span></p>
+        <form method="post" action="{{ url_for('delete_workout', workout_id=w.id) }}" class="shrink-0"
+              data-confirm="{{ _('Delete “%(name)s”?', name=w.type) }}" data-confirm-action="{{ _('Delete workout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ day_url }}">
+          <button type="submit" title="{{ _('Delete') }}" aria-label="{{ _('Delete %(name)s', name=w.type) }}" class="{{ ui.btn_icon_danger }}">
+            <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ ui.trash_path }}"/></svg>
+          </button>
+        </form>
       </div>
       {% endfor %}
     </div>
@@ -330,61 +273,59 @@
   <div class="space-y-4 lg:space-y-6">
     {# AI coach teaser (full analysis lives in the Coach tab) #}
     <a href="#coach" data-tab="coach" aria-labelledby="ai-heading"
-       class="press relative block overflow-hidden rounded-card bg-gradient-to-br from-violet-600 via-violet-700 to-fuchsia-700 text-white shadow-card p-5 sm:p-7">
-      <div class="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" aria-hidden="true"></div>
-      <div class="relative flex items-start gap-3">
-        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
+       class="press block rounded bg-chrome text-on-chrome p-5 sm:p-7 hover:bg-chrome/95">
+      <div class="flex items-start gap-3">
+        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded bg-on-chrome/10 text-primary">
           {{ ui.zernia_mark('w-7 h-7') }}
         </span>
         <div class="min-w-0 flex-1">
-          <h2 id="ai-heading" class="text-[17px] font-semibold">{{ _('%(coach)s · AI coach', coach=coach_name) }}</h2>
-          <p class="text-sm text-violet-100 mt-0.5">{{ _('Latest analysis · %(day)s', day=coach_report.created_at|ldate) if coach_report else _('What to change in your diet, foods and dishes to add') }}</p>
+          <h2 id="ai-heading" class="font-display uppercase text-[24px] leading-none">{{ _('%(coach)s · AI coach', coach=coach_name) }}</h2>
+          <p class="text-sm text-on-chrome-muted mt-1">{{ _('Latest analysis · %(day)s', day=coach_report.created_at|ldate) if coach_report else _('What to change in your diet, foods and dishes to add') }}</p>
         </div>
         {% if coach_report and coach_report.grade %}
-        <span class="inline-flex items-center justify-center min-w-[2.5rem] h-10 px-2 rounded-xl bg-white text-violet-700 text-lg font-bold">{{ coach_report.grade }}</span>
+        <span class="inline-flex items-center justify-center min-w-[2.5rem] h-10 px-2 rounded bg-primary text-on-primary font-display text-2xl">{{ coach_report.grade }}</span>
         {% endif %}
       </div>
       {% if coach_report %}
-      <p class="relative mt-4 text-[15px] leading-relaxed text-white/90 line-clamp-3">{{ coach_report.summary }}</p>
+      <p class="mt-4 max-w-[65ch] text-[15px] leading-relaxed text-on-chrome line-clamp-3">{{ coach_report.summary }}</p>
       {% endif %}
-      <span class="relative mt-4 inline-flex items-center gap-1 text-sm font-semibold">
+      <span class="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary underline underline-offset-4">
         {{ _('Open full analysis') if coach_report else _('Open coach') }}
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg>
       </span>
     </a>
 
-    {% if checkin %}
+    {#- Weekly check-in. With a trainer, the trainer decides on the target (trainer_client.html);
+        on your own you see it only once it has a believable answer. -#}
+    {% if checkin and not trainer and ((checkin.ready and checkin.plausible) or (targets and targets.is_adaptive)) %}
     <section class="{{ ui.card }} p-5 sm:p-7" aria-labelledby="checkin-heading">
-      <div class="flex items-start justify-between gap-3">
+      <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="checkin-heading" class="{{ ui.h2 }}">{{ _('Weekly check-in') }}</h2>
-          <p class="text-[13px] text-fg-muted mt-0.5">{{ _('Your real energy needs from intake and weigh-ins · last %(n)s days', n=checkin.window_days) }}</p>
+          <p class="text-[13px] text-fg-muted mt-1">{{ _('Your real energy needs from intake and weigh-ins · last %(n)s days', n=checkin.window_days) }}</p>
         </div>
         {% if targets and targets.is_adaptive %}
-        <span class="shrink-0 {{ ui.badge }} bg-primary/10 text-primary">{{ _('Adaptive target on') }}</span>
+        <span class="shrink-0 {{ ui.badge }} bg-primary text-on-primary">{{ _('Adaptive target on') }}</span>
         {% endif %}
       </div>
-
-      {% if checkin.ready %}
-      <dl class="mt-5 grid grid-cols-3 gap-2 sm:gap-3">
-        {% for label, value, unit in [
-          (_('Real TDEE'), checkin.real_tdee, _('kcal')),
-          (_('Avg intake'), checkin.avg_intake, _('kcal')),
-          (_('Weight'), '%+.1f'|format(checkin.weight_change), _('kg')),
-        ] %}
-        <div class="rounded-2xl bg-surface-2 px-3 py-3">
-          <dt class="text-[12px] font-medium text-fg-muted">{{ label }}</dt>
-          <dd class="mt-1 text-[20px] leading-none font-bold tracking-tight tabular-nums">{{ value }} <span class="text-[12px] font-medium text-fg-muted">{{ unit }}</span></dd>
+      {% if checkin.ready and checkin.plausible %}
+      <dl class="mt-5 grid grid-cols-2 border-y border-line">
+        <div class="py-3 pr-4">
+          <dt class="text-[13px] font-medium text-fg-muted">{{ _('Real TDEE') }}</dt>
+          <dd class="mt-1"><span class="figure text-[40px]">{{ checkin.real_tdee }}</span> <span class="text-[13px] text-fg-muted">{{ _('kcal') }}</span></dd>
         </div>
-        {% endfor %}
+        <div class="py-3 pl-4 border-l border-line">
+          <dt class="text-[13px] font-medium text-fg-muted">{{ _('Suggested target') }}</dt>
+          <dd class="mt-1"><span class="figure text-[40px]">{{ checkin.suggested_target }}</span> <span class="text-[13px] text-fg-muted">{{ _('kcal') }}</span></dd>
+        </div>
       </dl>
-      <p class="mt-4 text-[15px] leading-relaxed">
-        {% if checkin.formula_tdee %}{{ _('The formula estimate is %(n)s kcal.', n=checkin.formula_tdee) }} {% endif %}
-        {{ _('For %(goal)s we suggest <strong>%(n)s kcal</strong> a day', goal=_(checkin.goal_label)|lower, n=checkin.suggested_target)|safe }}{% if targets and targets.calories == checkin.suggested_target %}
-        {{ _("— that's your current target") }}{% elif targets %} {{ _('(now %(n)s)', n=targets.calories) }}{% endif %}.
+      <p class="mt-3 max-w-[65ch] text-[13px] text-fg-muted">
+        {{ _('From %(n)s kcal a day on average and %(kg)s kg on the scale.', n=checkin.avg_intake, kg='%+.1f'|format(checkin.weight_change)) }}
+        {% if checkin.formula_tdee %}{{ _('The formula estimate is %(n)s kcal.', n=checkin.formula_tdee) }}{% endif %}
       </p>
+      {% endif %}
       <div class="mt-5 flex flex-col sm:flex-row gap-2">
-        {% if not targets or targets.calories != checkin.suggested_target %}
+        {% if checkin.ready and checkin.plausible and (not targets or targets.calories != checkin.suggested_target) %}
         <form method="post" action="{{ url_for('apply_adaptive_target') }}" class="sm:w-auto">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="{{ ui.btn_primary }} w-full sm:w-auto">{{ _('Apply %(n)s kcal', n=checkin.suggested_target) }}</button>
@@ -398,78 +339,23 @@
         </form>
         {% endif %}
       </div>
-      {% else %}
-      {% set logged_pct = [checkin.days_logged / checkin.min_days_logged * 100, 100]|min %}
-      {% set span_pct = [checkin.weigh_in_span / checkin.min_weigh_in_span * 100, 100]|min %}
-      <p class="mt-4 text-[15px] text-fg-muted">{{ _('Keep logging — the check-in unlocks when you have:') }}</p>
-      <ul class="mt-4 space-y-4">
-        {% for label, done, need, pct in [
-          (_('Days with food logged'), checkin.days_logged, checkin.min_days_logged, logged_pct),
-          (_('Days between first and last weigh-in'), checkin.weigh_in_span, checkin.min_weigh_in_span, span_pct),
-        ] %}
-        <li>
-          <div class="flex items-baseline justify-between mb-2 text-[15px]">
-            <span>{{ label }}</span>
-            <span class="text-sm tabular-nums text-fg-muted"><strong class="font-semibold text-fg">{{ [done, need]|min }}</strong> / {{ need }}</span>
-          </div>
-          <div class="h-2 rounded-full bg-primary/10 overflow-hidden" role="progressbar" aria-label="{{ label }}"
-               aria-valuemin="0" aria-valuemax="{{ need }}" aria-valuenow="{{ [done, need]|min }}">
-            <div class="bar-fill h-full rounded-full bg-primary" style="width: {{ pct }}%"></div>
-          </div>
-        </li>
-        {% endfor %}
-      </ul>
-      {% if targets and targets.is_adaptive %}
-      <form method="post" action="{{ url_for('apply_adaptive_target') }}" class="mt-5">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="action" value="reset">
-        <button type="submit" class="{{ ui.btn_secondary }} w-full sm:w-auto">{{ _('Use calculated target (%(n)s)', n=targets.calculated_calories) }}</button>
-      </form>
-      {% endif %}
-      {% endif %}
     </section>
+    {% elif trainer and targets and targets.is_adaptive %}
+    <p class="rounded border-l-2 border-fg bg-surface px-4 py-3 text-sm">{{ _('Your trainer set your daily target to %(n)s kcal from your weekly check-in.', n=targets.calories) }}</p>
     {% endif %}
 
-    {% if goal_progress %}
-    <section class="{{ ui.card }} p-5 sm:p-7" aria-labelledby="goal-heading">
-      <div class="flex items-center justify-between gap-3 mb-5">
-        <h2 id="goal-heading" class="{{ ui.h2 }}">{{ _('Goal progress') }}</h2>
-        <span class="{{ ui.badge }} bg-primary/10 text-primary">{{ _(goal_progress.goal_label) }}</span>
-      </div>
-      <div class="flex items-end justify-between gap-4 mb-3">
-        <div>
-          <p class="text-xs font-medium text-fg-muted">{{ _('Start') }}</p>
-          <p class="text-base font-semibold tabular-nums">{{ _('%(n)s kg', n=goal_progress.start_weight) }}</p>
-        </div>
-        <div class="text-center">
-          <p class="text-xs font-medium text-fg-muted">{{ _('Current') }}</p>
-          <p class="text-[28px] leading-tight font-bold tracking-tight tabular-nums">{{ _('%(n)s kg', n=goal_progress.current_weight) }}</p>
-        </div>
-        <div class="text-right">
-          <p class="text-xs font-medium text-fg-muted">{{ _('Target') }}</p>
-          <p class="text-base font-semibold tabular-nums">{{ _('%(n)s kg', n=goal_progress.target_weight) }}</p>
-        </div>
-      </div>
-      <div class="h-3 rounded-full bg-primary/10 overflow-hidden" role="progressbar" aria-label="{{ _('Goal progress') }}"
-           aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ goal_progress.percent }}">
-        <div class="bar-fill h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600"
-             style="width: {{ goal_progress.percent }}%"></div>
-      </div>
-      <p class="mt-2 text-right text-xs font-medium text-fg-muted">{{ _('%(n)s%% toward goal', n=goal_progress.percent) }}</p>
-    </section>
-    {% endif %}
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6">
       <section class="{{ ui.card }} p-5 sm:p-7">
         <h2 class="{{ ui.h2 }}">{{ _('Macro distribution') }}</h2>
         <p class="text-[13px] text-fg-muted mt-0.5 mb-5">{{ _('Protein, fat & carbs · grams') }}</p>
-        <div class="relative h-64 flex items-center justify-center">
+        <div class="relative h-64">
           <canvas id="macrosChart" aria-label="{{ _('Macro distribution chart') }}" role="img"></canvas>
         </div>
       </section>
       <section class="{{ ui.card }} p-5 sm:p-7">
         <h2 class="{{ ui.h2 }}">{{ _('Calorie trend') }}</h2>
-        <p class="text-[13px] text-fg-muted mt-0.5 mb-5">{{ _('Daily intake · last 7 days') }}</p>
+        <p class="text-[13px] text-fg-muted mt-0.5 mb-5">{{ _('Calories and weight · last 7 days') }}</p>
         <div class="relative h-64">
           <canvas id="caloriesChart" aria-label="{{ _('Calorie trend chart') }}" role="img"></canvas>
         </div>
@@ -483,23 +369,23 @@
       {% if dq.total_kcal %}
       {% set grade_labels = {'a': 'A', 'b': 'B', 'c': 'C', 'd': 'D', 'e': 'E', 'unrated': _('Not rated')} %}
       {% if dq.rated_pct %}
-      <div class="grid grid-cols-2 gap-3 mb-5">
-        <div class="rounded-2xl bg-emerald-500/10 px-4 py-3">
-          <p class="text-[28px] leading-tight font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{{ _('%(n)s%%', n=dq.good_pct) }}</p>
-          <p class="text-[13px] font-medium text-fg-muted">{{ _('of rated calories from A–B foods') }}</p>
+      <div class="grid grid-cols-2 border-y border-line mb-5">
+        <div class="py-3 pr-4">
+          <p class="figure text-[44px]">{{ _('%(n)s%%', n=dq.good_pct) }}</p>
+          <p class="mt-1 text-[13px] font-medium text-fg-muted">{{ _('of rated calories from A–B foods') }}</p>
         </div>
-        <div class="rounded-2xl bg-orange-500/10 px-4 py-3">
-          <p class="text-[28px] leading-tight font-bold tabular-nums text-orange-700 dark:text-orange-300">{{ _('%(n)s%%', n=dq.poor_pct) }}</p>
+        <div class="py-3 pl-4 border-l border-line">
+          <p class="figure text-[44px]">{{ _('%(n)s%%', n=dq.poor_pct) }}</p>
           <p class="text-[13px] font-medium text-fg-muted">{{ _('from D–E foods') }}</p>
         </div>
       </div>
       {% else %}
-      <p class="mb-5 rounded-2xl bg-surface-2 px-4 py-3 text-sm text-fg-muted">{{ _('None of this week’s foods has a grade yet. Foods from Open Food Facts usually come with one.') }}</p>
+      <p class="mb-5 rounded bg-canvas px-4 py-3 text-sm text-fg-muted">{{ _('None of this week’s foods has a grade yet. Foods from Open Food Facts usually come with one.') }}</p>
       {% endif %}
       {# Share of the week's calories by grade: one bar plus a labelled legend (not color alone) #}
-      <div class="flex h-3 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+      <div class="flex h-3 overflow-hidden bg-track" aria-hidden="true">
         {% for k in ['a', 'b', 'c', 'd', 'e', 'unrated'] if dq.share[k] %}
-        <span class="grade-{{ k }} h-full" style="width: {{ dq.share[k] }}%"></span>
+        <span class="grade-{{ k }} h-full" data-pct="{{ dq.share[k] }}"></span>
         {% endfor %}
       </div>
       <ul class="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-[13px] font-medium text-fg-muted" aria-label="{{ _('Share of calories by Nutri-Score') }}">
@@ -513,52 +399,86 @@
       <div class="relative h-56 mt-5">
         <canvas id="qualityChart" aria-label="{{ _('Calories by Nutri-Score per day') }}" role="img"></canvas>
       </div>
-      <p class="mt-4 text-xs text-fg-muted">
-        {{ _('Grades come from Open Food Facts; %(n)s%% of your calories have one.', n=dq.rated_pct) }}
-        {% if dq.model_ready %}{{ _('Grades with a dashed outline are predicted by the Kolos model.') }}{% else %}{{ _('The Kolos model will rate the other foods once it is trained.') }}{% endif %}
-      </p>
       {% else %}
-      <div class="rounded-2xl bg-surface-2 px-6 py-8 text-center text-sm text-fg-muted">{{ _('Log food to see how healthy your week was.') }}</div>
+      <div class="rounded bg-canvas px-6 py-8 text-center text-sm text-fg-muted">{{ _('Log food to see how healthy your week was.') }}</div>
       {% endif %}
     </section>
 
-    {% if profile %}
-    <section aria-labelledby="profile-heading">
-      <h2 id="profile-heading" class="{{ ui.section_title }}">{{ _('Body') }}</h2>
-      <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {% for label, value in [(_('Gender'), _(profile.gender|capitalize) if profile.gender else '—'), (_('Height'), _('%(n)s cm', n=profile.height) if profile.height else '—'), (_('Weight'), _('%(n)s kg', n=profile.weight) if profile.weight else '—'), (_('Birth date'), profile.birth_date|ldate('long') if profile.birth_date else '—')] %}
-        <div class="{{ ui.card }} px-4 py-3">
-          <dt class="text-xs font-medium text-fg-muted">{{ label }}</dt>
-          <dd class="mt-0.5 text-base font-semibold tabular-nums">{{ value }}</dd>
-        </div>
-        {% endfor %}
-      </dl>
-    </section>
-    {% endif %}
   </div>
 </div>
 
 {# ============================================================ COACH #}
 <div data-view="coach" data-view-title="{{ _('Coach') }}">
   <div class="space-y-4 lg:space-y-6">
-    <section class="relative overflow-hidden rounded-card bg-gradient-to-br from-violet-600 via-violet-700 to-fuchsia-700 text-white shadow-card p-5 sm:p-7" aria-labelledby="coach-heading">
-      <div class="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" aria-hidden="true"></div>
-      <div class="relative flex items-start gap-3">
-        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
+    {# ---------- From your trainer: the human plan comes first, Zernia builds on it ---------- #}
+    <section aria-labelledby="trainer-advice-heading" data-advice {% if recommendations_unread %}data-advice-unread="{{ url_for('read_recommendations') }}"{% endif %}>
+      <div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1">
+        <h2 id="trainer-advice-heading" class="{{ ui.h2 }}">{{ _('From your trainer') }}</h2>
+        {% if trainer %}<p class="min-w-0 truncate text-sm text-fg-muted" title="{{ trainer.email }}">{{ trainer.email }}</p>{% endif %}
+      </div>
+      {% if recommendations %}
+      <ul class="{{ ui.list }}">
+        {% for rec in recommendations %}
+        <li class="flex flex-col gap-3 px-4 sm:px-5 py-4 sm:flex-row sm:items-start">
+          <div class="min-w-0 flex-1">
+            <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-fg-muted">
+              {% if rec.is_unread %}<span class="rounded-sm bg-primary px-1.5 py-0.5 font-medium text-on-primary">{{ _('New') }}</span>{% endif %}
+              <span>{{ rec.sent_at|ldate }}</span>
+            </p>
+            <p class="mt-1.5 max-w-[65ch] text-[16px] leading-relaxed">{{ rec.content }}</p>
+          </div>
+          <form method="post" action="{{ url_for('done_recommendation', rec_id=rec.id) }}" class="shrink-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="date" value="{{ selected_date.isoformat() }}">
+            <button type="submit" class="{{ ui.btn_secondary }} !h-10 w-full sm:w-auto">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+              {{ _('Done') }}
+            </button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="mt-2 px-1 text-[13px] text-fg-muted">{{ _('%(coach)s knows this advice and builds on it in the analysis and the chat.', coach=coach_name) }}</p>
+      {% elif trainer %}
+      <div class="{{ ui.card }} px-5 py-5 text-sm text-fg-muted">{{ _('No advice from your trainer right now. It will show up here as soon as they send some.') }}</div>
+      {% else %}
+      <div class="{{ ui.card }} flex flex-col gap-3 px-5 py-5 sm:flex-row sm:items-center">
+        <p class="flex-1 text-sm text-fg-muted">{{ _('Connect your trainer to get their advice here. %(coach)s will build on it.', coach=coach_name) }}</p>
+        <a href="{{ url_for('profile_page') }}#trainer" class="{{ ui.btn_secondary }} !h-10 shrink-0">{{ _('Connect a trainer') }}</a>
+      </div>
+      {% endif %}
+      {% if recommendations_done %}
+      <details class="group mt-3">
+        <summary class="press inline-flex min-h-[44px] cursor-pointer list-none items-center px-1 text-sm font-medium text-link underline underline-offset-2">{{ ngettext('Done: %(num)d piece of advice', 'Done: %(num)d pieces of advice', recommendations_done|length) }}</summary>
+        <ul class="{{ ui.list }} mt-2">
+          {% for rec in recommendations_done %}
+          <li class="px-4 sm:px-5 py-3">
+            <p class="text-[13px] text-fg-muted">{{ rec.sent_at|ldate }}</p>
+            <p class="mt-1 max-w-[65ch] text-[15px] text-fg-muted line-through decoration-1">{{ rec.content }}</p>
+          </li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+    </section>
+
+    <section class="rounded bg-chrome text-on-chrome p-5 sm:p-7" aria-labelledby="coach-heading">
+      <div class="flex items-start gap-3">
+        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded bg-on-chrome/10 text-primary">
           {{ ui.zernia_mark('w-7 h-7') }}
         </span>
         <div>
-          <h2 id="coach-heading" class="text-[17px] font-semibold">{{ _('%(coach)s · your AI coach', coach=coach_name) }}</h2>
-          <p class="text-sm text-violet-100 mt-0.5">{{ _('Looks at your food log, weight and water, then tells you what to change and what to eat.') }}</p>
+          <h2 id="coach-heading" class="font-display uppercase text-[24px] leading-none">{{ _('%(coach)s · your AI coach', coach=coach_name) }}</h2>
+          <p class="max-w-[60ch] text-sm text-on-chrome-muted mt-1">{{ _('Looks at your food log, weight and water, then tells you what to change and what to eat.') }}</p>
         </div>
       </div>
-      <form method="post" action="{{ url_for('dashboard_ai_report', date=selected_date.isoformat()) }}" class="relative mt-5">
+      <form method="post" action="{{ url_for('dashboard_ai_report', date=selected_date.isoformat()) }}" class="mt-5">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit"
-                class="press w-full sm:w-auto inline-flex items-center justify-center gap-2 h-12 sm:h-11 px-5 rounded-xl bg-white text-violet-700 text-[15px] sm:text-sm font-semibold shadow-sm hover:bg-violet-50">
+                class="{{ ui.btn_primary }} w-full sm:w-auto">
           {{ _('Run a new analysis') if coach_report else _('Analyze my last 7 days') }}
         </button>
-        <p class="mt-2 text-[13px] text-violet-100">
+        <p class="mt-2 text-[13px] text-on-chrome-muted">
           {% if coach_ai %}{{ _('Takes up to a minute.') }}{% else %}{{ _('Basic mode — %(coach)s is not connected yet.', coach=coach_name) }}{% endif %}
         </p>
       </form>
@@ -572,7 +492,7 @@
           <p class="mt-0.5 text-[13px] text-fg-muted">{{ _('Questions about your meals, calories left today or your weight') }}</p>
         </div>
         <a href="{{ url_for('coach_chat_page') }}"
-           class="press shrink-0 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-violet-500/10 px-4 text-sm font-semibold text-violet-700 dark:text-violet-300">
+           class="{{ ui.btn_secondary }} shrink-0">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H8.25m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H12m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 0 1-2.555-.337A5.972 5.972 0 0 1 5.41 20.97a5.969 5.969 0 0 1-.474-.065 4.48 4.48 0 0 0 .978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25Z"/></svg>
           {{ _('Open chat') }}
         </a>
@@ -580,53 +500,15 @@
       <div class="no-scrollbar mt-4 flex gap-2 overflow-x-auto -mx-5 px-5 sm:mx-0 sm:px-0 sm:flex-wrap">
         {% for q in [_('What should I eat for dinner?'), _('How many calories are left?'), _('Snack idea')] %}
         <a href="{{ url_for('coach_chat_page', q=q) }}"
-           class="press shrink-0 inline-flex min-h-[40px] items-center rounded-full bg-surface-2 px-3.5 text-sm font-medium">{{ q }}</a>
+           class="press shrink-0 inline-flex min-h-[44px] items-center rounded border border-field px-3.5 text-sm font-medium whitespace-nowrap hover:bg-surface-2">{{ q }}</a>
         {% endfor %}
       </div>
     </section>
 
     {% if coach_report %}
-    {{ coach.report_body(coach_report, selected_date.isoformat()) }}
+    {{ coach.report_body(coach_report, selected_date.isoformat(), current_lang=current_lang, rerun_url=url_for('dashboard_ai_report', date=selected_date.isoformat())) }}
     {% endif %}
 
-    {% if recommendations %}
-    <section>
-      <h2 class="{{ ui.section_title }}">{{ _('From your trainer') }} · {{ recommendations|length }}</h2>
-      <ul class="space-y-3">
-        {% for rec in recommendations %}
-        {% set is_ai = rec.content.startswith('[AI') %}
-        <li class="{{ ui.card }} p-4 sm:p-5">
-          <div class="flex items-start gap-3">
-            <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full {{ 'bg-violet-500/15 text-violet-600 dark:text-violet-300' if is_ai else 'bg-primary/15 text-primary' }}">
-              {% if is_ai %}
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z"/></svg>
-              {% else %}
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z"/></svg>
-              {% endif %}
-            </span>
-            <div class="min-w-0 flex-1">
-              <p class="text-[13px] font-semibold {{ 'text-violet-600 dark:text-violet-300' if is_ai else 'text-primary' }}">
-                {{ _('AI · pending trainer review') if is_ai else _('From your trainer') }}
-              </p>
-              <p class="mt-1 text-[15px] leading-relaxed">{{ rec.content }}</p>
-            </div>
-          </div>
-          <div class="mt-3 flex justify-end">
-            <form method="post" action="/recommendation/delete/{{ rec.id }}"
-                  data-confirm="{{ _('Delete this recommendation?') }}" data-confirm-action="{{ _('Delete recommendation') }}">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <input type="hidden" name="date" value="{{ selected_date.isoformat() }}">
-              <button type="submit" class="press inline-flex items-center gap-1.5 h-10 px-3 rounded-xl text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ ui.trash_path }}"/></svg>
-                {{ _('Delete') }}
-              </button>
-            </form>
-          </div>
-        </li>
-        {% endfor %}
-      </ul>
-    </section>
-    {% endif %}
   </div>
 </div>
 
@@ -639,11 +521,11 @@
       <div class="sheet-handle mb-3"></div>
       <div class="flex items-start justify-between gap-4">
         <div>
-          <h2 id="microModalTitle" class="text-xl font-bold tracking-tight">{{ _('Micronutrients') }}</h2>
-          <p class="text-sm text-fg-muted mt-0.5">{{ selected_date|ldate('numeric') }} · {{ _('consumed this day') }}</p>
+          <h2 id="microModalTitle" class="font-display uppercase text-[28px] leading-none">{{ _('Micronutrients') }}</h2>
+          <p class="text-sm text-fg-muted mt-1">{{ selected_date|ldate('numeric') }}, {{ _('consumed this day') }}</p>
         </div>
         <button type="button" id="closeMicroModal" data-sheet-close aria-label="{{ _('Close') }}"
-                class="-mr-2 inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface-2 text-fg-muted hover:text-fg">
+                class="-mr-2 inline-flex items-center justify-center w-11 h-11 rounded text-fg-muted hover:bg-surface-2 hover:text-fg">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
@@ -657,7 +539,7 @@
           {% for item in micronutrient_totals %}
           <tr>
             <td class="py-3 pr-4 font-medium">{{ item.name }}</td>
-            <td class="py-3 pl-4 text-right tabular-nums font-semibold">{{ item.total }}</td>
+            <td class="py-3 pl-4 text-right font-mono tabular-nums">{{ item.total }}</td>
             <td class="py-3 pl-2 w-12 text-left text-fg-muted">{{ item.unit }}</td>
           </tr>
           {% endfor %}
@@ -675,8 +557,8 @@
   <div class="sheet-backdrop" data-sheet-close></div>
   <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="weightSheetTitle">
     <div data-sheet-drag class="flex items-center justify-between px-4 pt-1 pb-2">
-      <button type="button" data-sheet-close class="h-11 px-2 text-[17px] text-primary">{{ _('Cancel') }}</button>
-      <h2 id="weightSheetTitle" class="text-[17px] font-semibold">{{ _('Log weight') }}</h2>
+      <button type="button" data-sheet-close class="h-11 px-2 text-[17px] text-link">{{ _('Cancel') }}</button>
+      <h2 id="weightSheetTitle" class="font-display uppercase text-[22px] leading-none">{{ _('Log weight') }}</h2>
       <span class="w-16" aria-hidden="true"></span>
     </div>
     <div class="sheet-body px-4 pb-5">
@@ -704,7 +586,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
   const macrosData = {{ chart_macros_json|safe }};
   const caloriesData = {{ chart_calories_json|safe }};
   const qualityData = {{ diet_quality|tojson }};
@@ -717,8 +599,9 @@
     charts.forEach(c => c.destroy());
     charts = [];
     const T = App.theme();
-    const C = { protein: '#0EA5E9', fat: '#F59E0B', carbs: '#6366F1', kcal: '#F97316', ai: '#8B5CF6' };
+    const C = { protein: T.protein, fat: T.fat, carbs: T.carbs, kcal: T.kcal };
 
+    /* Macro distribution as a donut (kept at the owner's request; Hallmark data-viz prefers a bar) */
     const hasMacros = macrosData.values.some(v => v > 0);
     charts.push(new Chart(document.getElementById('macrosChart'), {
       type: 'doughnut',
@@ -726,17 +609,16 @@
         labels: macrosData.labels,
         datasets: [{
           data: hasMacros ? macrosData.values : [1, 1, 1],
-          backgroundColor: hasMacros ? [C.protein, C.fat, C.carbs] : [T.line, T.line, T.line],
-          borderWidth: 3,
+          backgroundColor: hasMacros ? [C.protein, C.fat, C.carbs] : [T.track, T.track, T.track],
+          borderWidth: 2,
           borderColor: T.surface,
-          hoverOffset: 6,
-          borderRadius: 6,
+          hoverOffset: 4,
         }],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: '68%',
+        cutout: '64%',
         plugins: {
           legend: { position: 'bottom', labels: { padding: 16 } },
           tooltip: {
@@ -748,33 +630,48 @@
       },
     }));
 
+    /* A series over time: one ink line, the target a quiet solid rule */
     const calCanvas = document.getElementById('caloriesChart');
-    const g = calCanvas.getContext('2d').createLinearGradient(0, 0, 0, 256);
-    g.addColorStop(0, 'rgba(249, 115, 22, 0.28)');
-    g.addColorStop(1, 'rgba(249, 115, 22, 0)');
     const calDatasets = [{
       label: {{ _('Calories (kcal)')|tojson }},
       data: caloriesData.values,
       borderColor: C.kcal,
-      backgroundColor: g,
-      fill: true,
-      borderWidth: 2.5,
-      tension: 0.35,
-      pointRadius: 4,
+      backgroundColor: C.kcal,
+      fill: false,
+      borderWidth: 2,
+      tension: 0,
+      pointRadius: 3,
       pointHoverRadius: 6,
-      pointBackgroundColor: T.surface,
-      pointBorderColor: C.kcal,
-      pointBorderWidth: 2,
+      pointBackgroundColor: C.kcal,
+      pointBorderWidth: 0,
     }];
     if (calorieTarget) {
       calDatasets.push({
         label: {{ _('Target')|tojson }},
         data: caloriesData.labels.map(() => calorieTarget),
         borderColor: T.muted,
-        borderWidth: 1.5,
-        borderDash: [4, 4],
+        borderWidth: 1,
         pointRadius: 0,
         fill: false,
+      });
+    }
+    /* Weight on its own right-hand axis (kg), joined across days without a weigh-in */
+    const weights = caloriesData.weights || [];
+    const hasWeight = weights.some(w => w !== null);
+    const weightColor = App.token('--link');
+    if (hasWeight) {
+      calDatasets.push({
+        label: {{ _('Weight (kg)')|tojson }},
+        data: weights,
+        yAxisID: 'yWeight',
+        borderColor: weightColor,
+        backgroundColor: weightColor,
+        borderWidth: 2,
+        tension: 0,
+        spanGaps: true,
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        pointStyle: 'rect',
       });
     }
     charts.push(new Chart(calCanvas, {
@@ -785,17 +682,23 @@
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         scales: {
-          y: { beginAtZero: true, grid: { color: T.line }, border: { display: false } },
+          y: { beginAtZero: true, grid: { color: T.line }, border: { display: false }, ticks: { maxTicksLimit: 5 },
+               title: { display: hasWeight, text: {{ _('kcal')|tojson }} } },
+          yWeight: { display: hasWeight, position: 'right', grid: { display: false }, border: { display: false },
+                     ticks: { maxTicksLimit: 5 }, grace: '10%', title: { display: true, text: {{ _('kg')|tojson }} } },
           x: { grid: { display: false }, border: { display: false } },
         },
-        plugins: { legend: { display: false } },
+        plugins: {
+          legend: { display: hasWeight, position: 'bottom', align: 'start', labels: { padding: 16 } },
+          tooltip: { filter: (item) => item.parsed.y !== null },
+        },
       },
     }));
 
     const qualityCanvas = document.getElementById('qualityChart');
     if (qualityCanvas) {
-      // Nutri-Score palette, kept in sync with .grade-* in app.css
-      const G = { a: '#038141', b: '#85BB2F', c: '#FECB02', d: '#EE8100', e: '#D3380E', unrated: T.line };
+      // Nutri-Score palette, read from the --grade-* tokens in app.css
+      const G = { a: App.token('--grade-a'), b: App.token('--grade-b'), c: App.token('--grade-c'), d: App.token('--grade-d'), e: App.token('--grade-e'), unrated: T.track };
       const names = { a: 'A', b: 'B', c: 'C', d: 'D', e: 'E', unrated: {{ _('Not rated')|tojson }} };
       charts.push(new Chart(qualityCanvas, {
         type: 'bar',
@@ -805,11 +708,11 @@
             label: names[k],
             data: qualityData.series[k],
             backgroundColor: G[k],
-            borderRadius: 4,
+            borderRadius: 0,
             borderSkipped: false,
             borderColor: T.surface,
             borderWidth: { top: 1.5 },
-            maxBarThickness: 28,
+            maxBarThickness: 24,
           })),
         },
         options: {
@@ -817,8 +720,8 @@
           maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
           scales: {
-            x: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkip: false, font: { size: 11 } } },
-            y: { stacked: true, beginAtZero: true, grid: { color: T.line }, border: { display: false } },
+            x: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkip: false, font: { size: 12 } } },
+            y: { stacked: true, beginAtZero: true, grid: { color: T.line }, border: { display: false }, ticks: { maxTicksLimit: 5 } },
           },
           plugins: {
             legend: { display: false },
@@ -833,6 +736,16 @@
   }
 
   App.onView('insights', buildCharts);
+
+  /* Opening the Coach view marks the trainer's new advice as read (the trainer sees it) */
+  App.onView('coach', () => {
+    const box = document.querySelector('[data-advice-unread]');
+    if (!box || !navigator.onLine) return;
+    const url = box.dataset.adviceUnread;
+    box.removeAttribute('data-advice-unread');
+    App.post(url).catch(() => {});
+    document.querySelectorAll('[data-tab="coach"] [data-badge]').forEach(b => b.remove());
+  });
   document.addEventListener('app:themechange', () => { if (charts.length) buildCharts(); });
 </script>
 {% endblock %}

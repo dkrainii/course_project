@@ -1,3 +1,4 @@
+import pytest
 from conftest import create_user, login
 from models import Goal, User, db
 
@@ -142,7 +143,7 @@ def test_change_password(app, client):
     assert resp.status_code == 400
     resp = client.post("/account/password", data={"current_password": "secret123", "new_password": "newpass123"})
     assert resp.status_code == 302
-    client.get("/logout")
+    client.post("/logout")
     assert login(client, "a@a.test", "newpass123").status_code == 302
 
 
@@ -164,6 +165,7 @@ def test_profile_goal_change_checks_direction(app, client):
         assert Goal.query.filter_by(user_id=user_id, status="active").one().goal_type == "weight_loss"
 
 
+@pytest.mark.sqlite_only
 def test_migration_adds_consent_column(app):
     from sqlalchemy import text
 

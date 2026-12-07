@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import '_ui.html' as ui %}
+{% set page_title = _('Delete account') %}
+{% block title %}{{ _('Delete account') }} — Kolos{% endblock %}
+
+{% block content %}
+<div class="max-w-md">
+  <form method="post" action="{{ url_for('delete_account') }}" class="{{ ui.card }} p-5 space-y-5">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="space-y-2 text-[15px]">
+      {% if trainer %}
+      <p>{{ _('This permanently deletes your trainer account and your invite codes.') }}</p>
+      <p class="text-fg-muted">{{ _('Your athletes keep their accounts and the advice you sent; they are only unlinked from you.') }}</p>
+      {% else %}
+      <p>{{ _('This permanently deletes your account and everything in it: profile, food log, workouts, weight and water, your own foods, coach chat and trainer advice.') }}</p>
+      {% endif %}
+      <p class="font-semibold">{{ _('It cannot be undone.') }}</p>
+      <p class="text-fg-muted">
+        {{ _('Want a copy first?') }}
+        <a href="{{ url_for('export_account') }}" class="font-semibold text-link hover:text-fg">{{ _('Download my data') }}</a>
+      </p>
+    </div>
+    <div>
+      <label for="password" class="{{ ui.label }}">{{ _('Your password') }}</label>
+      <input type="password" id="password" name="password" required autocomplete="current-password"
+             class="{{ ui.input }}" {% if errors.get('password') %}aria-invalid="true"{% endif %} aria-describedby="err-password">
+      <p id="err-password" role="alert" class="mt-1.5 text-[13px] font-medium text-error" {% if not errors.get('password') %}hidden{% endif %}>{{ errors.get('password', '') }}</p>
+    </div>
+    <div class="flex gap-3 pt-1">
+      <a href="{{ back_url }}" class="{{ ui.btn_secondary }} flex-1">{{ _('Cancel') }}</a>
+      <button type="submit" class="{{ ui.btn_danger }} flex-[2]">{{ _('Delete account') }}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

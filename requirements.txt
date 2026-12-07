@@ -1,14 +1,24 @@
 flask>=3.0.0
 flask-sqlalchemy>=3.1.0
+flask-migrate>=4.0
 flask-login>=0.6.3
 flask-wtf>=1.2.0
 sqlalchemy>=2.0.0
-werkzeug>=3.0.0
+# PostgreSQL driver, used when DATABASE_URL points to PostgreSQL (Supabase, Neon, ...)
+psycopg[binary]>=3.2
+werkzeug>=3.1.9
 click>=8.1.0
 flask-babel>=4.0.0
 
 segno>=1.6
+# Optional: the Nutri-Score model (score_model.py). Without it only Open Food Facts grades are shown.
+lightgbm>=4.0
+numpy>=1.24
+# Optional: dish recognition from a photo (photo_model.py). Without it the photo sheet says "soon".
+onnxruntime>=1.17
+pillow>=13.0
 python-dotenv>=1.0
 
 # tests
 pytest>=8.0.0
+onnx>=1.16  # tests/test_ml.py builds a tiny ONNX photo model

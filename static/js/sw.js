@@ -1,23 +1,27 @@
 /* Kolos — service worker (served at /sw.js, scope "/").
    Pages: network-first, fall back to the last saved copy, then to the offline screen.
-   Static files and CDN scripts: stale-while-revalidate.
-   POST requests are never touched. Saved pages are wiped on sign-out. */
-const VERSION = 'v6';  // bump to refresh cached app files on installed PWAs
+   Static files: stale-while-revalidate (everything is served from this site, no CDNs).
+   POST requests are never touched. Saved pages are wiped when the sign-in page is reached
+   (signing out is a POST that redirects there). */
+const VERSION = 'v12';  // bump to refresh cached app files on installed PWAs
 const STATIC_CACHE = `static-${VERSION}`;
 const PAGES_CACHE = `pages-${VERSION}`;
-const CDN_CACHE = `cdn-${VERSION}`;
 const OFFLINE_URL = '/static/offline.html';
 
 const PRECACHE = [
   OFFLINE_URL,
+  '/static/css/tailwind.css',
   '/static/css/app.css',
   '/static/js/app.js',
   '/static/manifest.webmanifest',
   '/static/icons/icon-192.png',
   '/static/icons/apple-touch-icon.png',
+  '/static/fonts/fira-sans-extra-condensed-v11-cyrillic_latin-800.woff2',
+  '/static/fonts/onest-v11-cyrillic_latin-regular.woff2',
+  '/static/fonts/onest-v11-cyrillic_latin-500.woff2',
+  '/static/fonts/jetbrains-mono-v24-cyrillic_latin-500.woff2',
 ];
-const CDN_HOSTS = ['cdn.tailwindcss.com', 'cdn.jsdelivr.net'];
-const NO_CACHE_PAGES = ['/login', '/register', '/logout'];
+const NO_CACHE_PAGES = ['/login', '/register'];
 const NO_CACHE_PREFIXES = ['/password/', '/email/', '/join/'];  // one-time links and tokens
 
 self.addEventListener('install', (event) => {
@@ -25,7 +29,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  const keep = [STATIC_CACHE, PAGES_CACHE, CDN_CACHE];
+  const keep = [STATIC_CACHE, PAGES_CACHE];
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => !keep.includes(k)).map((k) => caches.delete(k))))
@@ -74,9 +78,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   const sameOrigin = url.origin === self.location.origin;
 
-  if (sameOrigin && url.pathname === '/logout') {
-    // Signing out must not leave the previous user's pages readable offline.
-    event.respondWith(caches.delete(PAGES_CACHE).then(() => fetch(request)));
+  if (sameOrigin && url.pathname === '/login' && request.mode === 'navigate') {
+    // Signed out (or the session ended): the previous user's pages must not stay readable offline.
+    event.respondWith(caches.delete(PAGES_CACHE).then(() => networkFirstPage(request)));
     return;
   }
   if (request.mode === 'navigate' && sameOrigin) {
@@ -86,8 +90,5 @@ self.addEventListener('fetch', (event) => {
   if (sameOrigin && url.pathname.startsWith('/static/')) {
     event.respondWith(staleWhileRevalidate(request, STATIC_CACHE));
     return;
-  }
-  if (CDN_HOSTS.includes(url.hostname)) {
-    event.respondWith(staleWhileRevalidate(request, CDN_CACHE));
   }
 });

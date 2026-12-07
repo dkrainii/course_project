@@ -15,6 +15,7 @@
     const v = getComputedStyle(root).getPropertyValue(name).trim();
     return alpha == null ? `rgb(${v})` : `rgb(${v} / ${alpha})`;
   };
+  App.token = token;
   App.theme = () => ({
     dark: root.classList.contains('dark'),
     fg: token('--fg'),
@@ -22,6 +23,13 @@
     line: token('--line'),
     surface: token('--surface'),
     primary: token('--primary'),
+    chrome: token('--chrome'),
+    onChrome: token('--on-chrome'),
+    kcal: token('--kcal'),
+    protein: token('--protein'),
+    fat: token('--fat'),
+    carbs: token('--carbs'),
+    track: token('--track'),
   });
 
   /* ---------- Chart.js defaults (runs before page scripts) ---------- */
@@ -29,14 +37,19 @@
     if (!window.Chart) return;
     const t = App.theme();
     Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-    Chart.defaults.font.size = 12;
+    Chart.defaults.font.size = 13;
     Chart.defaults.color = t.muted;
     Chart.defaults.borderColor = t.line;
     Chart.defaults.plugins.legend.labels.usePointStyle = true;
     Chart.defaults.plugins.legend.labels.boxWidth = 8;
-    Chart.defaults.plugins.tooltip.backgroundColor = t.dark ? '#2C2C2E' : '#0F172A';
+    Chart.defaults.plugins.legend.labels.pointStyle = 'rect';
+    Chart.defaults.plugins.tooltip.backgroundColor = t.chrome;
+    Chart.defaults.plugins.tooltip.titleColor = t.onChrome;
+    Chart.defaults.plugins.tooltip.bodyColor = t.onChrome;
+    Chart.defaults.plugins.tooltip.borderColor = t.line;
+    Chart.defaults.plugins.tooltip.borderWidth = t.dark ? 1 : 0;
     Chart.defaults.plugins.tooltip.padding = 10;
-    Chart.defaults.plugins.tooltip.cornerRadius = 10;
+    Chart.defaults.plugins.tooltip.cornerRadius = 4;
   }
   applyChartDefaults();
 
@@ -272,7 +285,9 @@
   function closeSwipeRows(except) {
     $$('.swipe-row.is-open').forEach(r => { if (r !== except) { r.classList.remove('is-open'); r.querySelector('.swipe-content').style.transform = ''; } });
   }
+  const canHover = window.matchMedia('(hover: hover)');
   document.addEventListener('touchstart', (e) => {
+    if (canHover.matches) return;  // the trash button deletes there (CSS hides the swipe actions)
     const content = e.target.closest('.swipe-content');
     if (!content) { if (!e.target.closest('.swipe-actions')) closeSwipeRows(); return; }
     const row = content.closest('.swipe-row');
@@ -518,9 +533,9 @@
       pill = document.createElement('div');
       pill.id = 'offlinePill';
       pill.setAttribute('role', 'status');
-      pill.className = 'fixed left-1/2 -translate-x-1/2 z-[58] inline-flex items-center gap-2 rounded-full bg-fg text-canvas px-4 h-9 text-[13px] font-semibold shadow-float';
+      pill.className = 'fixed left-1/2 -translate-x-1/2 z-[58] inline-flex items-center rounded bg-fg text-canvas px-4 h-9 text-[13px] font-medium';
       pill.style.top = 'calc(var(--safe-top) + 56px)';
-      pill.innerHTML = '<span class="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true"></span>' + App.t('Offline — showing saved data');
+      pill.textContent = App.t('Offline — showing saved data');
       document.body.appendChild(pill);
     }
     pill.hidden = false;
@@ -551,4 +566,72 @@
     if (isIOS() && !isStandalone()) revealInstall();
     if (hasViews()) showView(root.dataset.viewActive || 'today', { scroll: false });
   });
+
+  /* =====================================================================
+     Workout calories: Zernia estimates them from type, time, intensity and weight
+     ===================================================================== */
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-kcal-estimate]');
+    if (!btn) return;
+    const box = btn.closest('[data-kcal-estimator]');
+    const form = btn.closest('form');
+    const note = box.querySelector('[data-kcal-note]');
+    const input = box.querySelector('input[name="calories_burned"]');
+    const duration = form.querySelector('[name="duration_minutes"]');
+    if (!duration.value) {
+      note.textContent = App.t('Enter the duration first.');
+      duration.focus();
+      return;
+    }
+    if (!navigator.onLine) {
+      note.textContent = App.t("You're offline. Reconnect to talk to the coach.");
+      return;
+    }
+    const intensity = (form.querySelector('[name="intensity"]:checked') || {}).value || 'moderate';
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    try {
+      const r = await App.post(box.dataset.url, {
+        type: form.querySelector('[name="type"]').value,
+        duration_minutes: duration.value,
+        intensity,
+      });
+      input.value = r.kcal;
+      note.textContent = r.note;
+      haptic(8);
+    } catch (err) {
+      note.textContent = err.message || App.t('Could not save. Please try again.');
+    } finally {
+      btn.disabled = false;
+      btn.removeAttribute('aria-busy');
+    }
+  });
+
+
+  /* ---------- Small declarative behaviours (the CSP forbids inline onclick/onchange) ---------- */
+  // <div data-pct="42.5">: bar width in percent (the CSP forbids style="" attributes, CSSOM is allowed).
+  const sizeBars = (ctx = document) => $$('[data-pct]', ctx).forEach((el) => {
+    const pct = Math.max(0, Math.min(100, parseFloat(el.dataset.pct) || 0));
+    el.style.width = `${pct}%`;
+  });
+  sizeBars();
+  App.sizeBars = sizeBars;
+  // <button data-fill="input-id" data-value="text">: puts the text into that input.
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-fill]');
+    if (!btn) return;
+    const input = document.getElementById(btn.dataset.fill);
+    if (input) { input.value = btn.dataset.value || ''; input.dispatchEvent(new Event('input', { bubbles: true })); }
+  });
+  // <input type="date" data-showpicker>: opens the native picker on click.
+  document.addEventListener('click', (e) => {
+    const input = e.target.closest('input[data-showpicker]');
+    if (input) { try { input.showPicker(); } catch (_) {} }
+  });
+  // <input data-autosubmit>: submits its form when the value changes.
+  document.addEventListener('change', (e) => {
+    const input = e.target.closest('[data-autosubmit]');
+    if (input && input.form) input.form.submit();
+  });
+
 })();

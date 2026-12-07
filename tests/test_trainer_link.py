@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 
+import pytest
 from conftest import create_user, login
 from models import TrainerInvite, User, db
 
@@ -26,7 +27,7 @@ def _issue_code(app, client, email, trainer_id):
     login(client, email)
     client.post("/trainer/invite")
     code = _invite_code(app, trainer_id)
-    client.get("/logout")
+    client.post("/logout")
     return code
 
 
@@ -64,7 +65,7 @@ def test_athlete_connects_with_code(app, client):
     with app.app_context():
         invite = TrainerInvite.query.filter_by(code=code).one()
         assert invite.used_at is not None and invite.used_by_id == athlete_id
-    client.get("/logout")
+    client.post("/logout")
     login(client, "coach@t.test")
     assert "ath@a.test" in client.get("/trainer").get_data(as_text=True)
 
@@ -97,7 +98,7 @@ def test_code_is_single_use(app, client):
     code = _issue_code(app, client, "coach@t.test", trainer_id)
     login(client, "ath@a.test")
     client.post("/profile/trainer/link", data={"code": code})
-    client.get("/logout")
+    client.post("/logout")
     login(client, "ath2@a.test")
     client.post("/profile/trainer/link", data={"code": code})
     assert _trainer_of(app, second) is None
@@ -109,7 +110,7 @@ def test_roles_are_enforced(app, client):
     assert client.post("/trainer/invite").status_code == 302
     with app.app_context():
         assert TrainerInvite.query.count() == 0
-    client.get("/logout")
+    client.post("/logout")
     login(client, "coach@t.test")
     assert client.post("/profile/trainer/link", data={"code": "ABCDEFGH"}).status_code == 302
     assert client.post("/profile/trainer/unlink").status_code == 302
@@ -146,7 +147,7 @@ def test_trainer_removes_only_own_client(app, client):
     login(client, "other@t.test")
     client.post(f"/trainer/client/{athlete_id}/unlink")
     assert _trainer_of(app, athlete_id) == trainer_id
-    client.get("/logout")
+    client.post("/logout")
     login(client, "coach@t.test")
     client.post(f"/trainer/client/{athlete_id}/unlink")
     assert _trainer_of(app, athlete_id) is None
@@ -164,13 +165,14 @@ def test_join_link_flow_and_safe_redirect(app, client):
     resp = client.get("/join/ABCDEFGH")
     assert resp.headers["Location"].endswith("/profile?code=ABCDEFGH")
     assert 'value="ABCDEFGH"' in client.get("/profile?code=ABCDEFGH").get_data(as_text=True)
-    client.get("/logout")
+    client.post("/logout")
     resp = client.post(
         "/login", data={"email": "ath@a.test", "password": "secret123", "next": "//evil.test"}
     )
     assert "evil.test" not in resp.headers["Location"]
 
 
+@pytest.mark.sqlite_only
 def test_migration_creates_invites_table(app):
     from sqlalchemy import text
 

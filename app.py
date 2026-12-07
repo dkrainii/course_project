@@ -15,6 +15,7 @@ from flask import Flask, flash, jsonify, redirect, render_template, request, sen
 from flask_login import LoginManager, current_user, login_required, login_user, logout_user
 from flask_babel import Babel, force_locale, format_date, get_locale, lazy_gettext, ngettext
 from flask_babel import gettext as _
+from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from markupsafe import Markup, escape
@@ -26,6 +27,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from models import (
     SOURCE_OFF,
+    AuthAttempt,
     SOURCE_QUICK,
     SOURCE_SEED,
     SOURCE_USER,
@@ -40,8 +42,13 @@ from models import (
     Product,
     ProductMicronutrient,
     Profile,
+    REC_DONE,
+    REC_READ,
+    REC_SENT,
+    REC_UNREAD,
     Recommendation,
     Report,
+    athlete_recommendations,
     TrainerInvite,
     User,
     WaterLog,
@@ -51,6 +58,8 @@ from models import (
 )
 import food_db
 import mailer
+from account_data import delete_user_data, export_user_data
+from security import init_security
 from coach_agent import (
     APP_NAME,
     CHAT_MAX_CHARS,
@@ -67,6 +76,7 @@ from i18n import (
     LANG_COOKIE,
     LANG_COOKIE_MAX_AGE,
     LANGUAGES,
+    MODEL_LANGUAGE_NAMES,
     coach_display_name,
     current_language,
     format_local_date,
@@ -74,18 +84,23 @@ from i18n import (
     normalize_language,
     select_locale,
 )
-from llm_providers import ProviderError
+from llm_providers import ProviderError, get_provider
+from workout_energy import INTENSITIES, estimate_workout
 from ml_inference import (
     GRADES,
+    LABEL_FIELDS,
     PHOTO_MAX_BYTES,
     PHOTO_TYPES,
+    photo_confidence_threshold,
     photo_model_ready,
     product_grade,
     recognize_photo,
     score_model_ready,
 )
-from seed_foods import GENERIC_FOODS, RETIRED_FOODS, UK_NAMES, UK_SEARCH_NAMES
-from usda_micros import USDA_MICROS
+from photo_model import load_photo_model
+from score_model import load_score_model
+from seed_foods import GENERIC_FOODS, PHOTO_FOODS, RETIRED_FOODS, UK_NAMES, UK_SEARCH_NAMES
+from usda_micros import USDA_LABEL, USDA_MICROS
 from nutrition import (
     auto_water_goal_ml,
     calculate_daily_targets,
@@ -99,9 +114,23 @@ from nutrition import (
 
 logger = logging.getLogger(__name__)
 csrf = CSRFProtect()
+# Schema changes live in migrations/ (Alembic). render_as_batch lets SQLite alter tables.
+MIGRATIONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "migrations")
+BASELINE_REVISION = "3359952ebe1c"  # the schema as it was when migrations were introduced
+migrate = Migrate(directory=MIGRATIONS_DIR, render_as_batch=True, compare_type=True)
 babel = Babel()
 
-MEAL_TYPES = ("breakfast", "lunch", "dinner", "snack")
+DEFAULT_DATABASE_URL = "sqlite:///nutrition_db.db"  # relative SQLite paths live in instance/
+
+
+def database_url() -> str:
+    """DATABASE_URL from the environment (e.g. PostgreSQL), else the local SQLite file."""
+    url = os.environ.get("DATABASE_URL", "").strip() or DEFAULT_DATABASE_URL
+    # Supabase, Neon and Heroku hand out postgres:// or postgresql:// URLs; use the psycopg 3 driver.
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
 
 
 def _set_sqlite_pragmas(dbapi_connection, _connection_record):
@@ -161,13 +190,15 @@ def create_app(test_config: dict | None = None) -> Flask:
         )
         secret_key = secrets.token_hex(32)
     app.config["SECRET_KEY"] = secret_key
-    app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///nutrition_db.db"
+    app.config["SQLALCHEMY_DATABASE_URI"] = database_url()
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     if test_config:
         app.config.update(test_config)
 
+    init_security(app)
     _configure_sqlite(app)
     db.init_app(app)
+    migrate.init_app(app, db)
     _register_sqlite_pragmas(app)
     csrf.init_app(app)
     babel.init_app(app, locale_selector=select_locale, default_locale=DEFAULT_LANGUAGE)
@@ -208,17 +239,27 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     @login_manager.user_loader
     def load_user(user_id: str) -> User | None:
+        """Cookies hold "<id>.<session_version>"; an old version means the session was ended."""
+        uid, _sep, version = (user_id or "").partition(".")
         try:
-            return db.session.get(User, int(user_id))
+            user = db.session.get(User, int(uid))
+            version_number = int(version)
         except (TypeError, ValueError):
             return None
+        if user is None or (user.session_version or 0) != version_number:
+            return None
+        return user
 
     register_routes(app)
+    load_score_model(app)
+    load_photo_model(app)
     return app
 
 
 def _enable_wal_on_existing_db() -> None:
     """Switch the DB file to WAL once when possible; skip silently if another process holds the file."""
+    if db.engine.dialect.name != "sqlite":
+        return
     for attempt in range(3):
         try:
             with db.engine.connect() as conn:
@@ -308,14 +349,16 @@ def recent_products_for(user_id: int, limit: int = 12) -> list[tuple[Product, fl
     return [(log.product, float(log.portion_grams)) for log in logs if log.product.source != SOURCE_QUICK][:limit]
 
 
-def meal_counts_for_day(user_id: int, day: date) -> dict[str, dict]:
-    """{meal_type: {"count", "kcal"}} for one day — used to offer copying a previous day."""
-    out: dict[str, dict] = {}
-    for log in food_logs_for_day(user_id, day):
-        item = out.setdefault(log.meal_type, {"count": 0, "kcal": 0.0})
-        item["count"] += 1
-        item["kcal"] += log.calories
-    return out
+def kcal_from_macros(proteins: float, fats: float, carbs: float) -> float:
+    """Energy by the Atwater factors (4 / 9 / 4 kcal per gram) — what the forms suggest."""
+    return round(4 * proteins + 9 * fats + 4 * carbs)
+
+
+def day_log_summary(user_id: int, day: date) -> dict | None:
+    """{"count", "kcal", "names"} of one day's entries, or None — used to offer copying a previous day."""
+    logs = food_logs_for_day(user_id, day)
+    names = list(dict.fromkeys(log.product.local_name for log in logs))  # unique, in log order
+    return {"count": len(logs), "kcal": sum(log.calories for log in logs), "names": names} if logs else None
 
 
 def water_state(user_id: int, day: date, profile: Profile | None) -> dict:
@@ -440,13 +483,20 @@ def daily_calories(user_id: int, day: date | None = None) -> float:
 
 
 def calorie_trend_7_days(user_id: int, end_day: date | None = None) -> dict:
+    """Daily calories for the last 7 days, plus the weigh-in of each day (None where there is none)."""
     end_day = end_day or date.today()
-    labels, values = [], []
+    start = end_day - timedelta(days=6)
+    weigh_ins = {
+        w.date: float(w.weight_kg)
+        for w in WeightLog.query.filter(WeightLog.user_id == user_id, WeightLog.date.between(start, end_day))
+    }
+    labels, values, weights = [], [], []
     for offset in range(6, -1, -1):
         day = end_day - timedelta(days=offset)
         labels.append(format_local_date(day, "chart"))
         values.append(round(daily_calories(user_id, day), 1))
-    return {"labels": labels, "values": values}
+        weights.append(weigh_ins.get(day))
+    return {"labels": labels, "values": values, "weights": weights}
 
 
 def diet_quality_7_days(user_id: int, end_day: date | None = None) -> dict:
@@ -489,6 +539,38 @@ def pending_recommendations_for_user(user_id: int) -> list[Recommendation]:
         .order_by(Recommendation.id.desc())
         .all()
     )
+
+
+ATTENTION_NO_LOG_DAYS = 3      # no food logged for this many days
+ATTENTION_LOW_INTAKE = 0.7     # average intake under this share of the calorie target
+ATTENTION_UNREAD_DAYS = 2      # trainer advice unread for this many days
+
+
+def client_attention(client: User, profile: Profile | None, today: date) -> list[str]:
+    """Short reasons a trainer should look at this athlete today; empty when all is well."""
+    reasons = []
+    last_day = db.session.query(db.func.max(FoodLog.date)).filter(FoodLog.user_id == client.id).scalar()
+    if last_day is None:
+        reasons.append(_("No food logged yet"))
+    elif (today - last_day).days >= ATTENTION_NO_LOG_DAYS:
+        reasons.append(ngettext("No food logged for %(num)d day", "No food logged for %(num)d days",
+                                (today - last_day).days))
+
+    targets = calculate_daily_targets(profile, get_active_goal(client.id)) if profile_complete(profile) else None
+    if targets and targets.get("calories") and last_day is not None:
+        days = [today - timedelta(days=i) for i in range(1, 8)]
+        totals = [daily_calories(client.id, d) for d in days]
+        logged = [t for t in totals if t > 0][:3]
+        if logged:
+            share = sum(logged) / len(logged) / targets["calories"]
+            if share < ATTENTION_LOW_INTAKE:
+                reasons.append(_("Eating %(pct)s%% of the calorie target", pct=round(share * 100)))
+
+    unread = [r for r in athlete_recommendations(client.id) if r.is_unread
+              and (datetime.utcnow() - r.sent_at).days >= ATTENTION_UNREAD_DAYS]
+    if unread:
+        reasons.append(ngettext("%(num)d piece of advice unread", "%(num)d pieces of advice unread", len(unread)))
+    return reasons
 
 
 def get_pending_recommendation_for_athlete(rec_id: int, user_id: int) -> Recommendation | None:
@@ -563,25 +645,67 @@ def create_invite(trainer: User) -> TrainerInvite:
     return invite
 
 
-_FAILED_ATTEMPTS: dict[tuple, list[float]] = {}
 MAX_FAILURES = 5
 FAILURE_WINDOW_SECONDS = 60
+# Sign-in limits on top of the 5-per-minute one per (email, device address):
+LOGIN_IP_LIMIT = 30  # failures from one address over all emails per LOGIN_WIDE_WINDOW (password spraying)
+LOGIN_EMAIL_LIMIT = 30  # failures for one email from all addresses per LOGIN_WIDE_WINDOW (distributed guessing)
+LOGIN_WIDE_WINDOW = 15 * 60
+# Sign-up: "an account with this email exists" answers and new accounts per address, per hour.
+REGISTER_EXISTS_LIMIT = 5
+REGISTER_LIMIT = 10
+HOUR = 60 * 60
+RESET_IP_LIMIT = 10  # reset emails requested from one address per LOGIN_WIDE_WINDOW, over all emails
+_DUMMY_HASH: str | None = None
 
 
-def _rate_limited(key: tuple, limit: int = MAX_FAILURES) -> bool:
-    """True after `limit` recorded attempts for `key` within the window (per process, in memory)."""
-    now = time.monotonic()
-    recent = [t for t in _FAILED_ATTEMPTS.get(key, []) if now - t < FAILURE_WINDOW_SECONDS]
-    _FAILED_ATTEMPTS[key] = recent
-    return len(recent) >= limit
+def check_password_timing_safe(user: "User | None", password: str) -> bool:
+    """Check the password, spending the same hashing time when there is no such user, so the response
+    time does not tell whether an email is registered."""
+    global _DUMMY_HASH
+    if user is None:
+        if _DUMMY_HASH is None:
+            _DUMMY_HASH = generate_password_hash(secrets.token_hex(16))
+        check_password_hash(_DUMMY_HASH, password)
+        return False
+    return check_password_hash(user.password_hash, password)
+ATTEMPT_RETENTION = timedelta(days=1)
+
+
+def _attempt_key(key: tuple) -> str:
+    return ":".join(str(part) for part in key)[:320]
+
+
+def _rate_limited(key: tuple, limit: int = MAX_FAILURES, window: int = FAILURE_WINDOW_SECONDS) -> bool:
+    """True after `limit` recorded attempts for `key` within `window` seconds (stored in auth_attempts)."""
+    since = datetime.utcnow() - timedelta(seconds=window)
+    count = (
+        db.session.query(func.count(AuthAttempt.id))
+        .filter(AuthAttempt.key == _attempt_key(key), AuthAttempt.created_at >= since)
+        .scalar()
+    )
+    return count >= limit
 
 
 def _record_failure(key: tuple) -> None:
-    _FAILED_ATTEMPTS.setdefault(key, []).append(time.monotonic())
+    now = datetime.utcnow()
+    db.session.add(AuthAttempt(key=_attempt_key(key), created_at=now))
+    db.session.query(AuthAttempt).filter(AuthAttempt.created_at < now - ATTEMPT_RETENTION).delete(
+        synchronize_session=False
+    )
+    db_commit_with_retry()
+
+
+def client_address() -> str:
+    """The visitor's IP (from X-Forwarded-For only when TRUSTED_PROXY_COUNT says a proxy sets it)."""
+    return request.remote_addr or "unknown"
 
 
 MIN_PASSWORD_LENGTH = 8
 MAIL_LIMIT = 3  # emails per address (reset) or per user (confirmation) per minute
+# Photos recognised per user per minute: each one keeps a CPU core busy for ~0.3 s (SigLIP 2),
+# far more than a person logging meals needs.
+PHOTO_LIMIT = 10
 
 RESET_TOKEN_MAX_AGE = 60 * 60          # 1 hour
 CONFIRM_TOKEN_MAX_AGE = 3 * 24 * 3600  # 3 days
@@ -729,7 +853,7 @@ def date_nav_context(endpoint: str, selected: date) -> dict:
 
 
 def _migrate_profile_goals_schema() -> None:
-    """Add new columns/tables to existing SQLite databases."""
+    """Legacy patching of SQLite databases made before migrations/; used once by upgrade_schema()."""
     from sqlalchemy import text
 
     profile_cols = {
@@ -756,6 +880,14 @@ def _migrate_profile_goals_schema() -> None:
     if "nutri_grade" not in product_cols:
         db.session.execute(text("ALTER TABLE products ADD COLUMN nutri_grade VARCHAR(1)"))
         db.session.execute(text("ALTER TABLE products ADD COLUMN nutri_source VARCHAR(8)"))
+    for column in LABEL_FIELDS:
+        if column not in product_cols:
+            db.session.execute(text(f"ALTER TABLE products ADD COLUMN {column} NUMERIC(8, 2)"))
+
+    # Entries were once split into breakfast / lunch / dinner / snack; the app no longer has meals.
+    food_log_cols = {row[1] for row in db.session.execute(text("PRAGMA table_info(food_logs)")).fetchall()}
+    if "meal_type" in food_log_cols:
+        db.session.execute(text("ALTER TABLE food_logs DROP COLUMN meal_type"))
 
     tables = {
         row[0]
@@ -769,6 +901,63 @@ def _migrate_profile_goals_schema() -> None:
         TrainerInvite.__table__.create(db.engine, checkfirst=True)
 
     db.session.commit()
+
+
+def upgrade_schema() -> None:
+    """Bring the database to the latest migration.
+
+    A SQLite database made before migrations existed (tables but no alembic_version) is first patched
+    the old way to the baseline schema and marked with it, so its data is kept and nothing is recreated;
+    the later migrations then run on it as on any other database.
+    """
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+    from flask_migrate import stamp, upgrade
+    from sqlalchemy import inspect
+
+    tables = set(inspect(db.engine).get_table_names())
+    if tables and "alembic_version" not in tables:
+        if db.engine.dialect.name != "sqlite":
+            raise click.ClickException(
+                "The database has tables but no migration history. Use an empty database."
+            )
+        baseline = _baseline_metadata()
+        for table in baseline.sorted_tables:  # tables that old init-db runs created with create_all()
+            if table.name not in tables:
+                table.create(db.engine)
+        _migrate_profile_goals_schema()
+        # Only a database that really has the baseline schema may be marked with it; otherwise later
+        # migrations would run against missing columns.
+        with db.engine.connect() as conn:
+            diff = compare_metadata(MigrationContext.configure(conn), baseline)
+        if diff:
+            raise click.ClickException(
+                f"The database predates migrations and differs from the baseline schema in {len(diff)} "
+                "places. Back it up and create a fresh one (delete the file, then run init-db)."
+            )
+        stamp(revision=BASELINE_REVISION)
+    upgrade()
+
+
+def _baseline_metadata():
+    """The schema of the baseline migration, built in a throwaway in-memory SQLite database."""
+    from alembic.config import Config
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import MetaData, create_engine
+
+    config = Config()
+    config.set_main_option("script_location", MIGRATIONS_DIR)
+    baseline = ScriptDirectory.from_config(config).get_revision(BASELINE_REVISION)
+    engine = create_engine("sqlite://")
+    metadata = MetaData()
+    with engine.begin() as conn:
+        with Operations.context(MigrationContext.configure(conn)):
+            baseline.module.upgrade()
+        metadata.reflect(conn)
+    engine.dispose()
+    return metadata
 
 
 def register_routes(app: Flask) -> None:
@@ -811,15 +1000,21 @@ def register_routes(app: Flask) -> None:
         if request.method == "POST":
             email = request.form.get("email", "").strip().lower()
             password = request.form.get("password", "")
-            if _rate_limited(("login", email)):
+            ip = client_address()
+            if (
+                _rate_limited(("login", email, ip))
+                or _rate_limited(("login-ip", ip), LOGIN_IP_LIMIT, LOGIN_WIDE_WINDOW)
+                or _rate_limited(("login-email", email), LOGIN_EMAIL_LIMIT, LOGIN_WIDE_WINDOW)
+            ):
                 error = _("Too many attempts. Please wait a minute and try again.")
             else:
                 user = User.query.filter_by(email=email).first()
-                if user and check_password_hash(user.password_hash, password):
+                if check_password_timing_safe(user, password):
                     login_user(user, remember=True)
                     flash(_("Welcome back!"), "success")
                     return redirect(next_url or url_for("index"))
-                _record_failure(("login", email))
+                for key in (("login", email, ip), ("login-ip", ip), ("login-email", email)):
+                    _record_failure(key)
                 error = _("Invalid email or password.")
 
         return render_template(
@@ -840,13 +1035,20 @@ def register_routes(app: Flask) -> None:
             password = form.get("password", "")
             role = form.get("role", "")
 
+            ip = client_address()
             if role not in ("user", "trainer"):
                 errors["role"] = _("Choose whether you are an athlete or a trainer.")
             if not email:
                 errors["email"] = _("Enter your email.")
             elif "@" not in email or len(email) > 255:
                 errors["email"] = _("Enter a valid email address.")
+            elif _rate_limited(("register-exists", ip), REGISTER_EXISTS_LIMIT, HOUR) or _rate_limited(
+                ("register", ip), REGISTER_LIMIT, HOUR
+            ):
+                # Also stops checking many addresses one by one to learn who has an account.
+                errors["email"] = _("Too many attempts from this network. Please try again later.")
             elif User.query.filter_by(email=email).first():
+                _record_failure(("register-exists", ip))
                 errors["email"] = _("An account with this email already exists.")
             if len(password) < MIN_PASSWORD_LENGTH:
                 errors["password"] = _("Password must be at least %(n)s characters.", n=MIN_PASSWORD_LENGTH)
@@ -919,6 +1121,7 @@ def register_routes(app: Flask) -> None:
                         db.session.add(Profile(user_id=user.id))
 
                     db.session.commit()
+                    _record_failure(("register", ip))  # counts accounts made from this address
                     login_user(user, remember=True)
                     send_email_confirmation(user)
                     flash(_("Welcome to Kolos! We sent a confirmation link to %(email)s.", email=user.email), "success")
@@ -984,11 +1187,50 @@ def register_routes(app: Flask) -> None:
                 errors["new_password"] = _("Password must be at least %(n)s characters.", n=MIN_PASSWORD_LENGTH)
             if not errors:
                 current_user.password_hash = generate_password_hash(new)
+                current_user.end_other_sessions()
                 db.session.commit()
+                login_user(current_user._get_current_object(), remember=True)  # keep this device signed in
                 flash(_("Password changed."), "success")
                 return redirect(account_home())
         return render_template(
             "password.html", errors=errors, back_url=account_home(), min_password=MIN_PASSWORD_LENGTH
+        ), (400 if errors else 200)
+
+    @app.route("/account/export")
+    @login_required
+    def export_account():
+        """Download everything stored about the signed-in user as JSON."""
+        body = json.dumps(export_user_data(current_user), ensure_ascii=False, indent=2)
+        resp = app.response_class(body, mimetype="application/json")
+        resp.headers["Content-Disposition"] = f'attachment; filename="kolos-data-{date.today().isoformat()}.json"'
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.route("/account/delete", methods=["GET", "POST"])
+    @login_required
+    def delete_account():
+        """Delete the account and all its data after the password is confirmed."""
+        errors: dict[str, str] = {}
+        if request.method == "POST":
+            password = request.form.get("password", "")
+            if _rate_limited(("delete", current_user.id)):
+                errors["password"] = _("Too many attempts. Please wait a minute and try again.")
+            elif not check_password_hash(current_user.password_hash, password):
+                _record_failure(("delete", current_user.id))
+                errors["password"] = _("The password is incorrect.")
+            else:
+                user = current_user._get_current_object()
+                logout_user()
+                delete_user_data(user)
+                db.session.commit()
+                flash(_("Your account and all its data have been deleted."), "info")
+                resp = redirect(url_for("login"))
+                # Pages the service worker cached for offline use still hold the user's data.
+                resp.headers["Clear-Site-Data"] = '"cache", "storage"'
+                return resp
+        return render_template(
+            "account_delete.html", errors=errors, back_url=account_home(),
+            trainer=current_user.role == "trainer",
         ), (400 if errors else 200)
 
     @app.route("/password/forgot", methods=["GET", "POST"])
@@ -999,10 +1241,13 @@ def register_routes(app: Flask) -> None:
         if request.method == "POST":
             if "@" not in email or len(email) > 255:
                 error = _("Enter a valid email address.")
-            elif _rate_limited(("reset", email), MAIL_LIMIT):
+            elif _rate_limited(("reset", email), MAIL_LIMIT) or _rate_limited(
+                ("reset-ip", client_address()), RESET_IP_LIMIT, LOGIN_WIDE_WINDOW
+            ):
                 error = _("Too many attempts. Please wait a minute and try again.")
             else:
                 _record_failure(("reset", email))
+                _record_failure(("reset-ip", client_address()))
                 user = User.query.filter_by(email=email).first()
                 # Same answer whether or not the account exists (no account discovery).
                 if user is not None and not send_password_reset(user):
@@ -1027,6 +1272,7 @@ def register_routes(app: Flask) -> None:
                 user.password_hash = generate_password_hash(new)
                 if user.email_verified_at is None:
                     user.email_verified_at = datetime.utcnow()  # the link proved the address
+                user.end_other_sessions()
                 db.session.commit()
                 login_user(user, remember=True)
                 flash(_("Password changed."), "success")
@@ -1062,11 +1308,12 @@ def register_routes(app: Flask) -> None:
                     flash(_("Could not send the email. Please try again later."), "error")
         return redirect(account_home())
 
-    @app.route("/logout")
-    @login_required
+    @app.route("/logout", methods=["POST"])
     def logout():
-        logout_user()
-        flash(_("You have been signed out."), "info")
+        # POST with the CSRF token: a link or image on another site cannot sign the user out.
+        if current_user.is_authenticated:
+            logout_user()
+            flash(_("You have been signed out."), "info")
         return redirect(url_for("login"))
 
     @app.route("/dashboard")
@@ -1090,7 +1337,7 @@ def register_routes(app: Flask) -> None:
         food_logs = food_logs_for_day(current_user.id, selected_date)
         profile = Profile.query.filter_by(user_id=current_user.id).first()
         active_goal = get_active_goal(current_user.id)
-        recommendations = pending_recommendations_for_user(current_user.id)
+        recommendations = athlete_recommendations(current_user.id)
         trend = calorie_trend_7_days(current_user.id, today)
         diet_quality = diet_quality_7_days(current_user.id, today)
 
@@ -1133,13 +1380,16 @@ def register_routes(app: Flask) -> None:
             profile=profile,
             active_goal=active_goal,
             recommendations=recommendations,
+            recommendations_unread=sum(1 for r in recommendations if r.is_unread),
+            recommendations_done=athlete_recommendations(current_user.id, done=True)[:5],
+            trainer=db.session.get(User, current_user.trainer_id) if current_user.trainer_id else None,
             today=today,
             selected_date=selected_date,
             date_nav=date_nav_context("dashboard", selected_date),
             chart_macros_json=json.dumps(chart_macros),
             chart_calories_json=json.dumps(trend),
             diet_quality=diet_quality,
-            copy_from_meals=meal_counts_for_day(current_user.id, selected_date - timedelta(days=1)),
+            copy_from_day=day_log_summary(current_user.id, selected_date - timedelta(days=1)),
             water=water_state(current_user.id, selected_date, profile),
             streak=logging_streak(current_user.id, today),
             weight_log=weight_summary(current_user.id),
@@ -1201,6 +1451,9 @@ def register_routes(app: Flask) -> None:
     @login_required
     def apply_adaptive_target():
         back = url_for("dashboard") + "#insights"
+        if current_user.trainer_id:
+            flash(_("Your trainer manages your calorie target."), "error")
+            return redirect(back)
         profile = Profile.query.filter_by(user_id=current_user.id).first()
         if request.form.get("action") == "reset":
             if profile and profile.calorie_target_override:
@@ -1214,7 +1467,7 @@ def register_routes(app: Flask) -> None:
             return redirect(url_for("profile_page"))
         # Recomputed on the server: the form only says "apply", never the number.
         checkin = weekly_checkin(current_user.id, profile, get_active_goal(current_user.id))
-        if not checkin["ready"]:
+        if not checkin["ready"] or not checkin["plausible"]:
             flash(_("Not enough data yet for a check-in."), "error")
             return redirect(back)
         profile.calorie_target_override = checkin["suggested_target"]
@@ -1249,6 +1502,40 @@ def register_routes(app: Flask) -> None:
         selected = parse_selected_date(
             request.args.get("date") or request.form.get("date")
         )
+        return redirect(url_for("dashboard", date=selected.isoformat()) + "#coach")
+
+    @app.route("/recommendations/read", methods=["POST"])
+    @login_required
+    def read_recommendations():
+        """The athlete opened the Coach view: every unread piece of trainer advice becomes read."""
+        if current_user.role == "trainer":
+            return jsonify({"ok": False}), 403
+        changed = 0
+        for rec in athlete_recommendations(current_user.id):
+            if rec.is_unread:
+                rec.status = REC_READ
+                changed += 1
+        if changed:
+            db_commit_with_retry()
+        return jsonify({"ok": True, "read": changed})
+
+    @app.route("/recommendation/<int:rec_id>/done", methods=["POST"])
+    @login_required
+    def done_recommendation(rec_id: int):
+        if current_user.role == "trainer":
+            return redirect(url_for("trainer_dashboard"))
+        rec = next((r for r in athlete_recommendations(current_user.id) if r.id == rec_id), None)
+        if not rec:
+            flash(_("Recommendation not found."), "error")
+        else:
+            rec.status = REC_DONE
+            try:
+                db_commit_with_retry()
+                flash(_("Marked as done. Your trainer will see it."), "success")
+            except OperationalError:
+                db.session.rollback()
+                flash(_("Could not save. Please try again."), "error")
+        selected = parse_selected_date(request.form.get("date"))
         return redirect(url_for("dashboard", date=selected.isoformat()) + "#coach")
 
     @app.route(
@@ -1414,7 +1701,7 @@ def register_routes(app: Flask) -> None:
             "catalogue": [product_payload(p, favorite_ids) for p in local_catalogue],
             "preselected": product_payload(preselected, favorite_ids, preselect_grams) if preselected else None,
             "copy_from_date": selected_date - timedelta(days=1),
-            "copy_from_meals": meal_counts_for_day(uid, selected_date - timedelta(days=1)),
+            "copy_from_day": day_log_summary(uid, selected_date - timedelta(days=1)),
             "photo_ready": photo_model_ready(),
         }
 
@@ -1428,15 +1715,12 @@ def register_routes(app: Flask) -> None:
         if request.method == "POST":
             product_id = request.form.get("product_id", "").strip()
             portion_val = parse_number(request.form.get("portion_grams"), 0, 5000)
-            meal_type = request.form.get("meal_type", "lunch")
 
             error = None
             if request.form.get("date") and parse_date_strict(request.form.get("date")) is None:
                 error = _("Invalid date.")
             elif portion_val is None or portion_val <= 0:
                 error = _("Enter a valid portion in grams.")
-            elif meal_type not in MEAL_TYPES:
-                error = _("Choose a valid meal type.")
             product = db.session.get(Product, int(product_id)) if product_id.isdigit() else None
             if product and not product.is_visible_to(current_user.id):
                 product = None  # another user's private food
@@ -1450,7 +1734,6 @@ def register_routes(app: Flask) -> None:
             entry = FoodLog(
                 user_id=current_user.id,
                 date=selected_date,
-                meal_type=meal_type,
                 product_id=product.id,
                 portion_grams=portion_val,
             )
@@ -1462,7 +1745,7 @@ def register_routes(app: Flask) -> None:
                 flash(_("Could not save the entry. Please try again."), "error")
             return redirect(url_for("log_food", date=selected_date.isoformat()))
 
-        # ?product=<id>&grams=<g>&meal=<type> pre-fills the form (used by coach suggestions).
+        # ?product=<id>&grams=<g> pre-fills the form (used by coach suggestions).
         preselect = request.args.get("product", "")
         return render_template(
             "log_food.html",
@@ -1496,6 +1779,39 @@ def register_routes(app: Flask) -> None:
             return jsonify(error=_("Product not found.")), 404
         return jsonify(product=product_payload(product, favorite_ids_for(current_user.id)))
 
+    @app.route("/api/workout/estimate", methods=["POST"])
+    @login_required
+    def api_workout_estimate():
+        """Calories burned for the workout being logged: MET × weight × time, the MET from the
+        Compendium table or, for a type it does not know, picked by the AI coach."""
+        data = request.get_json(silent=True) or {}
+        workout_type = str(data.get("type") or "").strip()[:100]
+        minutes = parse_number(str(data.get("duration_minutes") or ""), 1, 1440, integer=True)
+        intensity = str(data.get("intensity") or "moderate")
+        if minutes is None:
+            return jsonify(error=_("Enter the duration first.")), 400
+        if intensity not in INTENSITIES:
+            intensity = "moderate"
+
+        latest = WeightLog.query.filter_by(user_id=current_user.id).order_by(WeightLog.date.desc()).first()
+        profile = Profile.query.filter_by(user_id=current_user.id).first()
+        weight = float(latest.weight_kg) if latest else (float(profile.weight) if profile and profile.weight else None)
+
+        est = estimate_workout(workout_type, minutes, intensity, weight, provider=get_provider(),
+                               language=MODEL_LANGUAGE_NAMES.get(current_language(), "English"))
+        formula = _("%(met)s MET × %(kg)s kg × %(min)s min", met=f"{est.met:g}", kg=f"{est.weight_kg:g}", min=est.minutes)
+        if est.source == "general":
+            note = _("A rough estimate for a general workout (%(formula)s). Type the sport for a closer number.",
+                     formula=formula)
+        elif est.source == "ai":
+            note = _("%(coach)s matched it to “%(activity)s”: %(formula)s.", coach=coach_display_name(),
+                     activity=est.activity, formula=formula)
+        else:
+            note = _("By the Compendium of Physical Activities: %(formula)s.", formula=formula)
+        if weight is None:
+            note += " " + _("Log your weight for a more accurate number.")
+        return jsonify(kcal=est.kcal, met=est.met, source=est.source, note=note)
+
     @app.route("/api/food/photo", methods=["POST"])
     @login_required
     def api_food_photo():
@@ -1509,13 +1825,33 @@ def register_routes(app: Flask) -> None:
         image = photo.read(PHOTO_MAX_BYTES + 1)
         if len(image) > PHOTO_MAX_BYTES:
             return jsonify(error=_("The photo is too large (8 MB at most).")), 413
+        if _rate_limited(("photo", current_user.id), PHOTO_LIMIT):
+            res = jsonify(error=_("Too many attempts. Please wait a minute and try again."))
+            res.headers["Retry-After"] = str(FAILURE_WINDOW_SECONDS)
+            return res, 429
+        _record_failure(("photo", current_user.id))  # every recognition counts, not only failures
+        try:
+            hits = recognize_photo(image)
+        except ValueError:  # not an image we can decode
+            return jsonify(error=_("Could not read this photo. Try another one.")), 400
+        # Each class of the model stands for one built-in food (seed_foods.PHOTO_FOODS).
+        builtin = {
+            p.name: p for p in Product.query.filter(
+                Product.created_by_id.is_(None), Product.source == SOURCE_SEED,
+                Product.name.in_([PHOTO_FOODS[h["label"]] for h in hits if h["label"] in PHOTO_FOODS]))
+        }
         favorite_ids = favorite_ids_for(current_user.id)
         candidates = []
-        for hit in recognize_photo(image):
-            matches = food_db.search_products(hit["label"], current_user.id, limit=1, remote=False,
-                                              lang=current_language())
-            candidates.append({**hit, "product": product_payload(matches[0], favorite_ids) if matches else None})
-        return jsonify(candidates=candidates)
+        for hit in hits:
+            product = builtin.get(PHOTO_FOODS.get(hit["label"], ""))
+            if product is None:  # a class without a built-in food: the closest catalogue match, if any
+                matches = food_db.search_products(hit["label"].replace("_", " "), current_user.id, limit=1,
+                                                  remote=False, lang=current_language())
+                product = matches[0] if matches else None
+            candidates.append({**hit, "name": hit["label"].replace("_", " ").capitalize(),
+                               "product": product_payload(product, favorite_ids) if product else None})
+        likely = bool(candidates) and candidates[0]["confidence"] >= photo_confidence_threshold()
+        return jsonify(candidates=candidates, likely=likely)
 
     @app.route("/favorites/<int:product_id>/toggle", methods=["POST"])
     @login_required
@@ -1538,8 +1874,15 @@ def register_routes(app: Flask) -> None:
         back = url_for("log_food", date=selected.isoformat())
         name = request.form.get("name", "").strip()[:255]
         brand = request.form.get("brand", "").strip()[:255] or None
-        kcal = parse_number(request.form.get("calories_per_100g"), 0, 950)
         macros = [parse_number(request.form.get(f) or "0", 0, 100) for f in ("proteins", "fats", "carbs")]
+        raw_kcal = request.form.get("calories_per_100g", "").strip()
+        if not raw_kcal and None not in macros and any(macros):
+            raw_kcal = str(kcal_from_macros(*macros))  # left empty: counted from the macros
+        kcal = parse_number(raw_kcal, 0, 950)
+        # Optional label fields: empty stays unknown (None), not 0.
+        label = {f: parse_number(request.form.get(f, "").strip(), 0, 100) if request.form.get(f, "").strip() else None
+                 for f in LABEL_FIELDS}
+        bad_label = any(request.form.get(f, "").strip() and label[f] is None for f in LABEL_FIELDS)
         raw_barcode = request.form.get("barcode", "").strip()
         barcode = food_db.normalize_barcode(raw_barcode)
 
@@ -1550,6 +1893,12 @@ def register_routes(app: Flask) -> None:
             error = _("Enter calories per 100 g (0–950).")
         elif any(m is None for m in macros):
             error = _("Protein, fat and carbs must be between 0 and 100 g.")
+        elif bad_label:
+            error = _("Sugars, saturated fat, fibre and salt must be between 0 and 100 g.")
+        elif label["sugars"] is not None and label["sugars"] > macros[2] + 0.5:
+            error = _("Sugars can't be more than carbs.")
+        elif label["saturated_fat"] is not None and label["saturated_fat"] > macros[1] + 0.5:
+            error = _("Saturated fat can't be more than fat.")
         elif raw_barcode and not barcode:
             error = _("That doesn't look like a barcode.")
         elif barcode and Product.query.filter_by(barcode=barcode).first():
@@ -1560,7 +1909,7 @@ def register_routes(app: Flask) -> None:
 
         product = Product(
             name=name, brand=brand, barcode=barcode,
-            calories_per_100g=kcal, proteins=macros[0], fats=macros[1], carbs=macros[2],
+            calories_per_100g=kcal, proteins=macros[0], fats=macros[1], carbs=macros[2], **label,
             source=SOURCE_USER, created_by_id=current_user.id,
         )
         product.refresh_search_terms()
@@ -1575,14 +1924,13 @@ def register_routes(app: Flask) -> None:
         selected = parse_selected_date(request.form.get("date"))
         next_url = request.form.get("next", "").strip()
         back = next_url if is_safe_local_path(next_url) else url_for("log_food", date=selected.isoformat())
-        kcal = parse_number(request.form.get("calories"), 1, 5000)
-        meal_type = request.form.get("meal_type", "")
         macros = [parse_number(request.form.get(f) or "0", 0, 500) for f in ("proteins", "fats", "carbs")]
+        raw_kcal = request.form.get("calories", "").strip()
+        if not raw_kcal and None not in macros and any(macros):
+            raw_kcal = str(kcal_from_macros(*macros))  # left empty: counted from the macros
+        kcal = parse_number(raw_kcal, 1, 5000)
         if kcal is None:
             flash(_("Enter calories between 1 and 5000."), "error")
-            return redirect(back)
-        if meal_type not in MEAL_TYPES:
-            flash(_("Choose a valid meal type."), "error")
             return redirect(back)
         if any(m is None for m in macros):
             flash(_("Macros must be between 0 and 500 g."), "error")
@@ -1597,11 +1945,11 @@ def register_routes(app: Flask) -> None:
         product.refresh_search_terms()
         db.session.add(product)
         db.session.flush()
-        db.session.add(FoodLog(user_id=current_user.id, date=selected, meal_type=meal_type,
+        db.session.add(FoodLog(user_id=current_user.id, date=selected,
                                product_id=product.id, portion_grams=100))
         try:
             db_commit_with_retry()
-            flash(_("Added %(kcal).0f kcal to %(meal)s.", kcal=kcal, meal=_(meal_type.capitalize()).lower()), "success")
+            flash(_("Added %(kcal).0f kcal.", kcal=kcal), "success")
         except OperationalError:
             flash(_("Could not save the entry. Please try again."), "error")
         return redirect(back)
@@ -1611,32 +1959,23 @@ def register_routes(app: Flask) -> None:
     def copy_meals():
         to_date = parse_selected_date(request.form.get("date"))
         from_date = parse_date_strict(request.form.get("from_date")) or (to_date - timedelta(days=1))
-        meal_type = request.form.get("meal_type", "all")
         next_url = request.form.get("next", "").strip()
         back = next_url if is_safe_local_path(next_url) else url_for("log_food", date=to_date.isoformat())
-        if meal_type != "all" and meal_type not in MEAL_TYPES:
-            flash(_("Choose a valid meal type."), "error")
-            return redirect(back)
         if from_date == to_date:
             flash(_("Pick a different day to copy from."), "error")
             return redirect(back)
 
-        query = FoodLog.query.filter_by(user_id=current_user.id, date=from_date)
-        if meal_type != "all":
-            query = query.filter_by(meal_type=meal_type)
-        source_logs = query.order_by(FoodLog.id).all()
+        source_logs = FoodLog.query.filter_by(user_id=current_user.id, date=from_date).order_by(FoodLog.id).all()
         if not source_logs:
             flash(_("Nothing to copy from that day."), "info")
             return redirect(back)
         for log in source_logs:
-            db.session.add(FoodLog(user_id=current_user.id, date=to_date, meal_type=log.meal_type,
+            db.session.add(FoodLog(user_id=current_user.id, date=to_date,
                                    product_id=log.product_id, portion_grams=log.portion_grams))
         try:
             db_commit_with_retry()
-            what = _("meals") if meal_type == "all" else _(meal_type.capitalize()).lower()
-            flash(ngettext("Copied %(num)d item (%(what)s) from %(day)s.",
-                           "Copied %(num)d items (%(what)s) from %(day)s.",
-                           len(source_logs), what=what, day=format_date(from_date, "d MMM")), "success")
+            flash(ngettext("Copied %(num)d item from %(day)s.", "Copied %(num)d items from %(day)s.",
+                           len(source_logs), day=format_date(from_date, "d MMM")), "success")
         except OperationalError:
             flash(_("Could not copy. Please try again."), "error")
         return redirect(back)
@@ -1708,6 +2047,28 @@ def register_routes(app: Flask) -> None:
         except OperationalError:
             flash(_("Could not save your weight. Please try again."), "error")
         return redirect(back)
+
+    @app.route("/log-workout/delete/<int:workout_id>", methods=["POST"])
+    @login_required
+    def delete_workout(workout_id: int):
+        workout = Workout.query.filter_by(id=workout_id, user_id=current_user.id).first()
+        if not workout:
+            flash(_("Workout not found or access denied."), "error")
+            return redirect(url_for("dashboard"))
+
+        day = workout.created_at.date().isoformat()
+        next_url = request.form.get("next", "").strip()
+        try:
+            db.session.delete(workout)
+            db_commit_with_retry()
+            flash(_("Workout deleted."), "success")
+        except OperationalError:
+            db.session.rollback()
+            flash(_("Could not delete. Please try again."), "error")
+
+        if is_safe_local_path(next_url):
+            return redirect(next_url)
+        return redirect(url_for("dashboard", date=day))
 
     @app.route("/log-food/delete/<int:entry_id>", methods=["POST"])
     @login_required
@@ -1800,13 +2161,17 @@ def register_routes(app: Flask) -> None:
                     "profile": profile,
                     "calories_today": round(cals, 1),
                     "workouts_today": workout_count,
+                    "attention": client_attention(client, profile, today),
                 }
             )
+        # Athletes who need a look come first
+        client_stats.sort(key=lambda c: (not c["attention"], c["user"].email))
 
         return render_template(
             "trainer.html",
             clients=client_stats,
             client_count=len(client_stats),
+            attention_count=sum(1 for c in client_stats if c["attention"]),
             today=today,
             invite=get_active_invite(current_user.id),
         )
@@ -1913,25 +2278,24 @@ def register_routes(app: Flask) -> None:
                     ProductMicronutrient.micronutrient
                 )
             )
-            .order_by(FoodLog.meal_type, FoodLog.id)
+            .order_by(FoodLog.id)
             .all()
         )
         summary = daily_nutrition_summary(client.id, today)
         micronutrient_totals = daily_micronutrient_totals(client.id, today)
         profile = Profile.query.filter_by(user_id=client.id).first()
-        pending_recs = (
-            Recommendation.query.join(Report)
+        client_goal = get_active_goal(client.id)
+        # Legacy AI drafts still wait for the trainer; everything else is advice the athlete has
+        pending_recs = [
+            r for r in Recommendation.query.join(Report)
             .filter(Report.user_id == client.id, Recommendation.status == "pending")
             .order_by(Recommendation.id.desc())
             .all()
-        )
-        recent_recs = (
-            Recommendation.query.join(Report)
-            .filter(Report.user_id == client.id, Recommendation.status != "pending")
-            .order_by(Recommendation.id.desc())
-            .limit(5)
-            .all()
-        )
+            if r.is_ai_draft
+        ]
+        recent_recs = (athlete_recommendations(client.id) + athlete_recommendations(client.id, done=True))
+        recent_recs.sort(key=lambda r: r.id, reverse=True)
+        recent_recs = recent_recs[:10]
 
         return render_template(
             "trainer_client.html",
@@ -1947,7 +2311,56 @@ def register_routes(app: Flask) -> None:
             water=water_state(client.id, today, profile),
             streak=logging_streak(client.id, today),
             weight_log=weight_summary(client.id),
+            checkin=weekly_checkin(client.id, profile, client_goal) if profile_complete(profile) else None,
+            targets=calculate_daily_targets(profile, client_goal) if profile_complete(profile) else None,
         )
+
+    @app.route("/trainer/client/<int:client_id>/target", methods=["POST"])
+    @login_required
+    @role_required("trainer", "admin")
+    def trainer_client_target(client_id: int):
+        """The trainer applies the athlete's weekly check-in target, or goes back to the formula.
+        The athlete hears about it as a piece of trainer advice, in their own language."""
+        client = get_trainer_client(current_user.id, client_id)
+        if not client:
+            flash(_("Client not found or not assigned to you."), "error")
+            return redirect(url_for("trainer_dashboard"))
+        back = url_for("trainer_client", client_id=client_id)
+        profile = Profile.query.filter_by(user_id=client.id).first()
+        if not profile_complete(profile):
+            flash(_("The athlete has not completed their profile yet."), "error")
+            return redirect(back)
+
+        goal = get_active_goal(client.id)
+        if request.form.get("action") == "reset":
+            if not profile.calorie_target_override:
+                return redirect(back)
+            profile.calorie_target_override = None
+            kcal = calculate_daily_targets(profile, goal)["calories"]
+            message = lazy_gettext("I set your daily calorie target back to the calculated %(kcal)s kcal.", kcal=kcal)
+        else:
+            checkin = weekly_checkin(client.id, profile, goal)  # recomputed: the form never sends a number
+            if not checkin["ready"] or not checkin["plausible"]:
+                flash(_("The check-in has no reliable target yet."), "error")
+                return redirect(back)
+            kcal = checkin["suggested_target"]
+            profile.calorie_target_override = kcal
+            message = lazy_gettext("I set your daily calorie target to %(kcal)s kcal from your weekly check-in.",
+                                   kcal=kcal)
+
+        with force_locale(client.language or DEFAULT_LANGUAGE):
+            note = str(message)
+        report = Report(user_id=client.id, nutrition_summary="Trainer recommendation", ai_grade=None)
+        db.session.add(report)
+        db.session.flush()
+        db.session.add(Recommendation(report_id=report.id, content=note, status=REC_SENT))
+        try:
+            db_commit_with_retry()
+            flash(_("Daily target set to %(kcal)s kcal. The athlete was told.", kcal=kcal), "success")
+        except OperationalError:
+            db.session.rollback()
+            flash(_("Could not save the target. Please try again."), "error")
+        return redirect(back)
 
     @app.route("/trainer/client/<int:client_id>/recommend", methods=["POST"])
     @login_required
@@ -1974,7 +2387,7 @@ def register_routes(app: Flask) -> None:
         recommendation = Recommendation(
             report_id=report.id,
             content=content,
-            status="pending",
+            status=REC_SENT,  # visible to the athlete straight away
         )
         db.session.add(recommendation)
         db.session.commit()
@@ -2039,13 +2452,11 @@ def register_routes(app: Flask) -> None:
 
     @app.cli.command("init-db")
     def init_db():
-        """Create nutrition_db.db, all tables, and seed demo data."""
+        """Create or upgrade the database schema (migrations/) and seed foods and demo data."""
         import models  # noqa: F401 — register all models before create_all
 
-        db.create_all()
-        _migrate_profile_goals_schema()
-        db_path = os.path.join(app.root_path, "nutrition_db.db")
-        print(f"SQLite database: {db_path}")
+        upgrade_schema()
+        print(f"Database: {db.engine.url.render_as_string(hide_password=True)}")
 
         _seed_micronutrients()
         _seed_products_and_links()
@@ -2216,11 +2627,19 @@ def _seed_products_and_links() -> None:
 
 
 def _sync_usda_micronutrients(nutrient_map: dict[str, Micronutrient] | None = None) -> None:
-    """Set the micronutrients of built-in foods from USDA FoodData Central (idempotent; caller commits)."""
+    """Set the micronutrients and label fields (sugars, saturated fat, fibre, salt) of built-in foods
+    from USDA FoodData Central (idempotent; caller commits)."""
     nutrient_map = nutrient_map or {m.name: m for m in Micronutrient.query.all()}
     products = Product.query.filter(
         Product.created_by_id.is_(None), Product.source == SOURCE_SEED, Product.name.in_(USDA_MICROS)
     ).all()
+    for product in products:
+        # Our macros are rounded and not always from the same USDA record: a part never exceeds its total.
+        totals = {"sugars": product.carbs, "fiber": product.carbs, "saturated_fat": product.fats}
+        for field, amount in USDA_LABEL.get(product.name, {}).items():
+            if field in totals and totals[field] is not None:
+                amount = min(amount, float(totals[field]))
+            setattr(product, field, amount)
     existing = {
         (link.product_id, link.micronutrient_id): link
         for link in ProductMicronutrient.query.filter(ProductMicronutrient.product_id.in_([p.id for p in products]))

@@ -1,0 +1,16 @@
+{
+  "name": "kolos-frontend",
+  "private": true,
+  "description": "Build tools for Kolos: Tailwind CSS and the vendored browser libraries (no Node needed to run the app).",
+  "scripts": {
+    "build:css": "tailwindcss -c tailwind.config.js -i static/css/tailwind.src.css -o static/css/tailwind.css --minify",
+    "watch:css": "tailwindcss -c tailwind.config.js -i static/css/tailwind.src.css -o static/css/tailwind.css --watch",
+    "vendor": "node tools/copy_vendor.js",
+    "build": "npm run vendor && npm run build:css"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17",
+    "chart.js": "4.4.1",
+    "@zxing/library": "0.21.3"
+  }
+}

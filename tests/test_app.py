@@ -110,7 +110,7 @@ def test_smoke_register_login_log_food_dashboard(app, client):
     assert client.get("/log-food").status_code == 200
     resp = client.post(
         "/log-food",
-        data={"product_id": str(product_id), "portion_grams": "150", "meal_type": "lunch",
+        data={"product_id": str(product_id), "portion_grams": "150",
               "date": date.today().isoformat()},
     )
     assert resp.status_code == 302
@@ -154,10 +154,8 @@ def test_log_food_validation(app, client):
         {"product_id": "abc", "portion_grams": "100"},
         {"product_id": "99999", "portion_grams": "100"},
         {"product_id": str(product_id), "portion_grams": "100", "date": "2024-13-45"},
-        {"product_id": str(product_id), "portion_grams": "100", "meal_type": "<script>"},
     ]
     for data in bad_inputs:
-        data.setdefault("meal_type", "lunch")
         resp = client.post("/log-food", data=data)
         assert resp.status_code == 400, data
     with app.app_context():
@@ -167,7 +165,7 @@ def test_log_food_validation(app, client):
 def test_delete_food_log_rejects_offsite_next(app, client):
     with app.app_context():
         user = create_user("d@user.test")
-        entry = FoodLog(user_id=user.id, date=date.today(), meal_type="lunch",
+        entry = FoodLog(user_id=user.id, date=date.today(),
                         product_id=Product.query.first().id, portion_grams=100)
         db.session.add(entry)
         db.session.commit()
@@ -181,7 +179,7 @@ def test_athlete_cannot_delete_other_users_food_log(app, client):
     with app.app_context():
         owner = create_user("owner@user.test")
         create_user("intruder@user.test")
-        entry = FoodLog(user_id=owner.id, date=date.today(), meal_type="lunch",
+        entry = FoodLog(user_id=owner.id, date=date.today(),
                         product_id=Product.query.first().id, portion_grams=100)
         db.session.add(entry)
         db.session.commit()

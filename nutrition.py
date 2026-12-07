@@ -204,6 +204,8 @@ def weight_summary(user_id: int) -> dict | None:
 CHECKIN_WINDOW_DAYS = 14
 CHECKIN_MIN_LOGGED_DAYS = 7
 CHECKIN_MIN_WEIGH_IN_SPAN = 7
+CHECKIN_TDEE_MIN, CHECKIN_TDEE_MAX = 1200.0, 6000.0
+CHECKIN_MAX_DEVIATION = 0.4  # real TDEE more than 40% off the formula means the data disagree
 
 
 def weekly_checkin(user_id: int, profile: Profile | None, goal: Goal | None,
@@ -246,18 +248,22 @@ def weekly_checkin(user_id: int, profile: Profile | None, goal: Goal | None,
 
     avg_intake = sum(intake_by_day.values()) / len(intake_by_day)
     weight_change = float(weigh_ins[-1].weight_kg) - float(weigh_ins[0].weight_kg)
-    real_tdee = avg_intake - weight_change * KCAL_PER_KG / span
-    # Guard against implausible values from sparse or inaccurate logging.
-    real_tdee = min(6000.0, max(MIN_CALORIE_TARGET, real_tdee))
+    raw_tdee = avg_intake - weight_change * KCAL_PER_KG / span
+    formula_tdee = calculate_tdee(profile) if profile else 0.0
+    # Logging gaps or a wrong weigh-in give numbers no body produces: flag them instead of acting on them.
+    plausible = CHECKIN_TDEE_MIN <= raw_tdee <= CHECKIN_TDEE_MAX and (
+        not formula_tdee or abs(raw_tdee - formula_tdee) / formula_tdee <= CHECKIN_MAX_DEVIATION)
+    real_tdee = min(CHECKIN_TDEE_MAX, max(CHECKIN_TDEE_MIN, raw_tdee))
     goal_type = goal.goal_type if goal else "maintenance"
 
     result.update(
         ready=True,
+        plausible=plausible,
         avg_intake=round(avg_intake),
         weight_change=round(weight_change, 1),
         real_tdee=round(real_tdee),
-        formula_tdee=round(calculate_tdee(profile)) if profile else None,
-        suggested_target=goal_calorie_target(real_tdee, goal_type),
+        formula_tdee=round(formula_tdee) if profile else None,
+        suggested_target=goal_calorie_target(real_tdee, goal_type) if plausible else None,
         goal_label=GOAL_LABELS.get(goal_type, goal_type),
     )
     return result

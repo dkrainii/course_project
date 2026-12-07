@@ -1,4 +1,5 @@
 import json
+import re
 import secrets
 from datetime import date, datetime, timedelta
 
@@ -23,6 +24,9 @@ class User(UserMixin, db.Model):
     language: Mapped[str | None] = mapped_column(db.String(5), nullable=True)  # "en" | "uk"; None = browser default
     consented_at: Mapped[datetime | None] = mapped_column(db.DateTime)  # health-data consent at sign-up
     email_verified_at: Mapped[datetime | None] = mapped_column(db.DateTime)  # set by the confirmation link
+    # Part of every session and remember-me cookie; raising it signs the user out on all devices
+    # (done when the password changes or is reset).
+    session_version: Mapped[int] = mapped_column(db.Integer, nullable=False, default=0, server_default="0")
 
     trainer: Mapped["User | None"] = relationship(
         "User",
@@ -40,6 +44,14 @@ class User(UserMixin, db.Model):
     food_logs: Mapped[list["FoodLog"]] = relationship(back_populates="user")
     workouts: Mapped[list["Workout"]] = relationship(back_populates="user")
     reports: Mapped[list["Report"]] = relationship(back_populates="user")
+
+    def get_id(self) -> str:
+        """Flask-Login identity stored in cookies: "<id>.<session_version>"."""
+        return f"{self.id}.{self.session_version or 0}"
+
+    def end_other_sessions(self) -> None:
+        """Invalidate every existing session and remember-me cookie (the caller signs in again)."""
+        self.session_version = (self.session_version or 0) + 1
 
     def __repr__(self) -> str:
         return f"<User {self.email}>"
@@ -104,6 +116,12 @@ class Product(db.Model):
     proteins: Mapped[float] = mapped_column(Numeric(8, 2), nullable=False, default=0)
     fats: Mapped[float] = mapped_column(Numeric(8, 2), nullable=False, default=0)
     carbs: Mapped[float] = mapped_column(Numeric(8, 2), nullable=False, default=0)
+    # The rest of a nutrition label, g per 100 g. Optional: None means "not on the label / unknown",
+    # which is not the same as 0. They feed the Nutri-Score model (see score_model.py).
+    sugars: Mapped[float | None] = mapped_column(Numeric(8, 2), nullable=True)
+    saturated_fat: Mapped[float | None] = mapped_column(Numeric(8, 2), nullable=True)
+    fiber: Mapped[float | None] = mapped_column(Numeric(8, 2), nullable=True)
+    salt: Mapped[float | None] = mapped_column(Numeric(8, 2), nullable=True)
     barcode: Mapped[str | None] = mapped_column(db.String(32), unique=True, index=True, nullable=True)
     brand: Mapped[str | None] = mapped_column(db.String(255), nullable=True)
     source: Mapped[str] = mapped_column(db.String(10), nullable=False, default=SOURCE_SEED)
@@ -200,7 +218,6 @@ class FoodLog(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
     date: Mapped[date] = mapped_column(db.Date, nullable=False, default=date.today, index=True)
-    meal_type: Mapped[str] = mapped_column(db.String(50), nullable=False)
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), nullable=False)
     portion_grams: Mapped[float] = mapped_column(Numeric(8, 2), nullable=False)
 
@@ -264,6 +281,34 @@ class Recommendation(db.Model):
 
     report: Mapped["Report"] = relationship(back_populates="recommendations")
 
+    @property
+    def is_ai_draft(self) -> bool:
+        """A legacy AI suggestion still waiting for the trainer; the athlete never sees it."""
+        return self.status == REC_PENDING and self.content.startswith("[AI")
+
+    @property
+    def is_unread(self) -> bool:
+        return self.status in REC_UNREAD and not self.is_ai_draft
+
+    @property
+    def sent_at(self) -> datetime:
+        return self.report.created_at
+
+
+# Recommendation lifecycle: the trainer sends it, the athlete reads it, then marks it done.
+# "pending" and "approved" come from the earlier review flow and count as sent.
+REC_SENT, REC_READ, REC_DONE = "sent", "read", "done"
+REC_PENDING, REC_APPROVED = "pending", "approved"
+REC_UNREAD = (REC_SENT, REC_PENDING, REC_APPROVED)
+REC_OPEN = REC_UNREAD + (REC_READ,)
+
+
+def athlete_recommendations(user_id: int, done: bool = False) -> list["Recommendation"]:
+    """Trainer advice the athlete can see, newest first: open items, or the done ones."""
+    query = Recommendation.query.join(Report).filter(Report.user_id == user_id)
+    query = query.filter(Recommendation.status == REC_DONE) if done else query.filter(Recommendation.status.in_(REC_OPEN))
+    return [r for r in query.order_by(Recommendation.id.desc()).all() if not r.is_ai_draft]
+
 
 class FavoriteProduct(db.Model):
     __tablename__ = "favorite_products"
@@ -318,6 +363,14 @@ class CoachReport(db.Model):
         except ValueError:
             return {}
 
+    @property
+    def lang(self) -> str:
+        """Language of the report text; reports saved before it was stored are told apart by Cyrillic."""
+        saved = self.data.get("lang")
+        if saved:
+            return saved
+        return "uk" if re.search(r"[а-яіїєґ]", (self.summary or "").lower()) else "en"
+
 
 class CoachMessage(db.Model):
     """One turn of the athlete's chat with the AI coach."""
@@ -362,3 +415,16 @@ class TrainerInvite(db.Model):
     @staticmethod
     def new_code() -> str:
         return "".join(secrets.choice(INVITE_ALPHABET) for _ in range(INVITE_LENGTH))
+
+
+class AuthAttempt(db.Model):
+    """One counted attempt for rate limiting (failed sign-in, email sent, photo recognised).
+
+    Kept in the database so limits survive restarts and are shared by every server process.
+    """
+
+    __tablename__ = "auth_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(db.String(320), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)

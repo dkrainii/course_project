@@ -1,6 +1,6 @@
 /* Log Food screen: product picker (recent / favorites / my foods / search incl. Open Food Facts),
    portion stepper with live macros, barcode scanner, food photo recognition. Posts the unchanged form contract:
-   product_id, meal_type, portion_grams, date. */
+   product_id, portion_grams, date. */
 (function () {
   'use strict';
 
@@ -26,8 +26,14 @@
   let selected = data.preselected ? remember(data.preselected) : null;
 
   const fmt = (n) => (Math.round(n * 10) / 10).toString();
-  const meta = (p) => App.t('{kcal} kcal · P {p} · F {f} · C {c}', { kcal: Math.round(p.kcal), p: fmt(p.p), f: fmt(p.f), c: fmt(p.c) })
-    + ' · ' + (p.portion ? App.t('last {g} g', { g: Math.round(p.portion) }) : App.t('per 100 g'));
+  /* Figures as separate columns, never a dot-joined string (the translation keeps its separators) */
+  const macroParts = (p) => App.t('{kcal} kcal · P {p} · F {f} · C {c}', { kcal: Math.round(p.kcal), p: fmt(p.p), f: fmt(p.f), c: fmt(p.c) }).split(' · ');
+  const meta = (p) => macroParts(p).concat(p.portion ? App.t('last {g} g', { g: Math.round(p.portion) }) : App.t('per 100 g'));
+  const fillMeta = (el, parts) => el.replaceChildren(...parts.map((t) => {
+    const s = document.createElement('span');
+    s.textContent = t;
+    return s;
+  }));
 
   /* Nutri-Score chip (.grade-* in app.css); a dashed outline marks a model prediction. */
   function paintGrade(el, p) {
@@ -35,7 +41,7 @@
     if (!p.grade) return;
     const predicted = p.grade_src === 'model';
     el.className = `grade-chip grade-${p.grade}${predicted ? ' grade-model' : ''}`;
-    el.textContent = p.grade;
+    el.textContent = p.grade.toUpperCase();
     el.setAttribute('role', 'img');
     const label = App.t(predicted ? 'Nutri-Score {g} (predicted by Kolos)' : 'Nutri-Score {g}', { g: p.grade.toUpperCase() });
     el.setAttribute('aria-label', label);
@@ -47,7 +53,7 @@
     const el = tpl.content.firstElementChild.cloneNode(true);
     el.dataset.id = p.id;
     el.querySelector('[data-name]').textContent = p.label;
-    el.querySelector('[data-meta]').textContent = meta(p);
+    fillMeta(el.querySelector('[data-meta]'), meta(p));
     paintGrade(el.querySelector('[data-grade]'), p);
     const pick = el.querySelector('[data-pick]');
     pick.setAttribute('aria-checked', String(selected && selected.id === p.id));
@@ -66,19 +72,19 @@
     container.replaceChildren();
     if (heading) {
       const h = document.createElement('p');
-      h.className = 'px-1 mt-4 mb-2 text-[13px] font-semibold uppercase tracking-wide text-fg-muted';
+      h.className = 'px-1 mt-4 mb-2 text-sm font-medium text-fg-muted';
       h.textContent = heading;
       container.appendChild(h);
     }
     if (!items.length) {
       const empty = document.createElement('div');
-      empty.className = 'rounded-[20px] bg-surface shadow-card px-6 py-8 text-center text-sm text-fg-muted';
+      empty.className = 'well px-6 py-8 text-center text-sm text-fg-muted';
       empty.textContent = emptyText;
       container.appendChild(empty);
       return;
     }
     const list = document.createElement('div');
-    list.className = 'bg-surface rounded-[20px] shadow-card divide-y divide-line overflow-hidden';
+    list.className = 'well divide-y divide-line overflow-hidden';
     list.setAttribute('role', 'radiogroup');
     items.forEach(p => list.appendChild(row(p)));
     container.appendChild(list);
@@ -99,9 +105,7 @@
     if (selected) {
       paintGrade(document.getElementById('selectedGrade'), selected);
       document.getElementById('selectedName').textContent = selected.label;
-      document.getElementById('selectedMeta').textContent =
-        App.t('{kcal} kcal · P {p} · F {f} · C {c}', { kcal: Math.round(selected.kcal), p: fmt(selected.p), f: fmt(selected.f), c: fmt(selected.c) })
-        + ' · ' + App.t('per 100 g');
+      fillMeta(document.getElementById('selectedMeta'), macroParts(selected).concat(App.t('per 100 g')));
     }
     updatePreview();
   }
@@ -260,13 +264,6 @@
     }
   });
 
-  /* Pre-select the meal by time of day when logging for today */
-  if (data.isToday) {
-    const h = new Date().getHours();
-    const guess = h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 21 ? 'dinner' : 'snack';
-    document.querySelectorAll(`input[name="meal_type"][value="${guess}"]`).forEach(r => { r.checked = true; });
-  }
-
   /* ---------------------------------------------------------------- barcode scanner */
   const video = document.getElementById('scanVideo');
   const scanStatus = document.getElementById('scanStatus');
@@ -284,7 +281,7 @@
     if (window.ZXing) return Promise.resolve();
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+      s.src = '/static/vendor/zxing.min.js';
       s.onload = resolve; s.onerror = reject;
       document.head.appendChild(s);
     });
@@ -393,7 +390,7 @@
     return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error())), 'image/jpeg', 0.85));
   }
 
-  function candidateRow(c) {
+  function candidateRow(c, likely) {
     const item = document.createElement('div');
     item.setAttribute('role', 'listitem');
     const pct = Math.round(c.confidence * 100);
@@ -403,17 +400,26 @@
     const grade = document.createElement('span');
     const text = document.createElement('span');
     text.className = 'min-w-0 flex-1';
+    const title = document.createElement('span');
+    title.className = 'flex min-w-0 items-center gap-2';
     const name = document.createElement('span');
-    name.className = 'block truncate text-[15px] font-medium';
-    name.textContent = c.product ? c.product.label : c.label;
+    name.className = 'min-w-0 truncate text-[15px] font-medium';
+    name.textContent = c.product ? c.product.label : (c.name || c.label);
+    title.appendChild(name);
+    if (likely) {  // the model is confident: this is most probably the dish
+      const chip = document.createElement('span');
+      chip.className = 'shrink-0 whitespace-nowrap rounded-sm bg-primary px-1.5 py-0.5 text-[12px] font-medium text-on-primary';
+      chip.textContent = App.t('Most likely');
+      title.appendChild(chip);
+    }
     const sub = document.createElement('span');
-    sub.className = 'block text-[13px] text-fg-muted';
-    sub.textContent = c.product ? meta(c.product) : App.t('Not in the food list yet. Try search.');
-    text.append(name, sub);
+    sub.className = 'flex flex-wrap gap-x-3 font-mono text-[13px] text-fg-muted';
+    if (c.product) fillMeta(sub, meta(c.product)); else sub.textContent = App.t('Not in the food list yet. Try search.');
+    text.append(title, sub);
     const conf = document.createElement('span');
     conf.className = 'flex w-16 shrink-0 flex-col items-end gap-1';
-    conf.innerHTML = '<span class="text-[13px] font-semibold tabular-nums"></span>'
-      + '<span class="h-1.5 w-full overflow-hidden rounded-full bg-surface-2"><span class="block h-full rounded-full bg-violet-500"></span></span>';
+    conf.innerHTML = '<span class="font-mono text-[13px] tabular-nums"></span>'
+      + '<span class="h-1.5 w-full overflow-hidden bg-track"><span class="block h-full bg-fg"></span></span>';
     conf.firstChild.textContent = `${pct}%`;
     conf.lastChild.firstChild.style.width = `${pct}%`;
     conf.setAttribute('aria-label', App.t('Confidence {n}%', { n: pct }));
@@ -448,8 +454,9 @@
       if (!res.ok) throw new Error(json.error || App.t('Could not recognise this photo.'));
       const candidates = (json.candidates || []).map(c => ({ ...c, product: c.product && remember(c.product) }));
       if (!candidates.length) { photoStatus.textContent = App.t('No food found on this photo. Try another angle.'); return; }
-      photoStatus.textContent = '';
-      photoList.replaceChildren(...candidates.map(candidateRow));
+      const first = candidates[0].product ? candidates[0].product.label : (candidates[0].name || candidates[0].label);
+      photoStatus.textContent = json.likely ? App.t('Most likely: {name}', { name: first }) : '';
+      photoList.replaceChildren(...candidates.map((c, i) => candidateRow(c, json.likely && i === 0)));
       photoResults.hidden = false;
     } catch (err) {
       photoStatus.textContent = navigator.onLine
@@ -471,12 +478,52 @@
     photoStatus.textContent = '';
   });
 
+  /* ---------------------------------------------------------------- calories from macros
+     Quick add and Create food: calories follow protein / fat / carbs (4 / 9 / 4 kcal per g) while
+     the user has not typed calories; a typed value that disagrees with the macros gets a suggestion. */
+  document.querySelectorAll('form[data-kcal-form]').forEach((form) => {
+    const kcal = form.querySelector('[data-kcal]');
+    const hint = form.querySelector('[data-kcal-hint]');
+    const macro = (name) => parseFloat(form.querySelector(`[data-macro="${name}"]`).value) || 0;
+    const macroInputs = form.querySelectorAll('[data-macro]');
+    const show = (text, action) => {
+      hint.replaceChildren(text);
+      if (action) hint.append(action);
+      hint.hidden = false;
+    };
+    function update() {
+      const any = [...macroInputs].some((i) => parseFloat(i.value) > 0);
+      const calc = Math.round(4 * macro('proteins') + 9 * macro('fats') + 4 * macro('carbs'));
+      const auto = kcal.value === '' || kcal.dataset.auto === '1';
+      hint.hidden = true;
+      if (!any) {
+        if (auto) { kcal.value = ''; kcal.dataset.auto = ''; }
+        return;
+      }
+      if (auto) {
+        kcal.value = calc;
+        kcal.dataset.auto = '1';
+        show(App.t('Counted from protein, fat and carbs.'));
+        return;
+      }
+      const typed = parseFloat(kcal.value) || 0;
+      if (Math.abs(typed - calc) > Math.max(10, calc * 0.1)) {
+        const use = document.createElement('button');
+        use.type = 'button';
+        use.className = 'press min-h-[32px] font-medium text-link underline underline-offset-2';
+        use.textContent = App.t('Use {kcal}', { kcal: calc });
+        use.addEventListener('click', () => { kcal.value = calc; kcal.dataset.auto = '1'; update(); kcal.focus(); });
+        show(App.t('Protein, fat and carbs add up to {kcal} kcal.', { kcal: calc }), use);
+      }
+    }
+    kcal.addEventListener('input', () => { kcal.dataset.auto = kcal.value === '' ? '' : '0'; update(); });
+    macroInputs.forEach((i) => i.addEventListener('input', update));
+    form.addEventListener('reset', () => setTimeout(() => { kcal.dataset.auto = ''; update(); }));
+  });
+
   /* ---------------------------------------------------------------- boot */
   const params = new URLSearchParams(location.search);
   if (selected && selected.portion) portion.value = Math.round(selected.portion);
-  const meal = params.get('meal') && document.querySelector(
-    `#logFoodForm input[name="meal_type"][value="${CSS.escape(params.get('meal'))}"]`);
-  if (meal) meal.checked = true;
   refresh();
   if (selected) document.getElementById('portionBlock').scrollIntoView({ block: 'center' });
   if (params.get('scan') === '1') {  // opened from the + sheet

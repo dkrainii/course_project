@@ -6,10 +6,10 @@
 {% macro choice(name, value, title, desc='', checked=false, extra_class='', icon_path='') -%}
 <label class="relative block">
   <input type="radio" name="{{ name }}" value="{{ value }}" class="peer sr-only {{ extra_class }}" {% if checked %}checked{% endif %}>
-  <span class="press flex items-center gap-3 rounded-2xl border-2 border-line bg-surface px-4 min-h-[60px] py-3 transition-colors
-               peer-checked:border-primary peer-checked:bg-primary/5 peer-focus-visible:ring-4 peer-focus-visible:ring-primary/25">
+  <span class="press flex items-center gap-3 rounded border-2 border-field bg-canvas px-4 min-h-[60px] py-3 transition-colors hover:border-fg
+               peer-checked:border-fg peer-checked:bg-surface peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[rgb(var(--focus))]">
     {% if icon_path %}
-    <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-fg-muted">
+    <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded bg-surface-2 text-fg">
       <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ icon_path }}"/></svg>
     </span>
     {% endif %}
@@ -17,7 +17,7 @@
       <span class="block text-[15px] font-semibold">{{ title }}</span>
       {% if desc %}<span class="block text-[13px] text-fg-muted">{{ desc }}</span>{% endif %}
     </span>
-    <span class="choice-check inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-line text-transparent" aria-hidden="true">
+    <span class="choice-check inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border-2 border-field text-transparent" aria-hidden="true">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
     </span>
   </span>
@@ -26,10 +26,10 @@
 
 {#- Error under a field: filled by the server, or by the step check in JS from data-msg -#}
 {% macro field_error(name, msg) -%}
-<p id="err-{{ name }}" class="field-error mt-1.5 text-[13px] font-medium text-red-600 dark:text-red-400" role="alert"
+<p id="err-{{ name }}" class="field-error mt-1.5 text-[13px] font-medium text-error" role="alert"
    data-msg="{{ msg }}" {% if not errors.get(name) %}hidden{% endif %}>{{ errors.get(name, '') }}
   {%- if name == 'email' and errors.get(name) == _('An account with this email already exists.') %}
-  <a href="{{ url_for('login', next=next_url) if next_url else url_for('login') }}" class="font-semibold text-primary underline">{{ _('Sign in') }}</a>
+  <a href="{{ url_for('login', next=next_url) if next_url else url_for('login') }}" class="font-semibold text-link underline">{{ _('Sign in') }}</a>
   {%- endif %}</p>
 {%- endmacro %}
 
@@ -40,11 +40,6 @@
 {% set target_msg = _('Target weight must be between 30 and 300 kg.') %}
 
 {% block content %}
-<style>
-  /* checkmark inside a selected choice card */
-  input:checked + span .choice-check { border-color: rgb(var(--primary)); background: rgb(var(--primary)); color: rgb(var(--on-primary)); }
-</style>
-
 <div class="mx-auto w-full max-w-xl">
   <form method="post" action="{{ url_for('register') }}" id="regForm" novalidate data-start-step="{{ start_step }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -54,16 +49,16 @@
     <div class="mb-6">
       <div class="flex items-center gap-1.5" aria-hidden="true">
         {% for n in [1, 2, 3] %}
-        <span class="step-seg h-1.5 flex-1 rounded-full bg-line transition-colors" data-seg="{{ n }}"></span>
+        <span class="step-seg h-1.5 flex-1 bg-track transition-colors" data-seg="{{ n }}"></span>
         {% endfor %}
       </div>
-      <p class="mt-4 text-[13px] font-semibold text-fg-muted" id="stepCounter" aria-live="polite">{{ _('Step %(n)s of %(total)s', n=1, total=3) }}</p>
-      <h1 id="stepTitle" tabindex="-1" class="mt-1 text-[28px] font-bold tracking-tight outline-none">{{ _('Create your account') }}</h1>
+      <p class="mt-4 text-[13px] font-medium text-fg-muted tabular-nums" id="stepCounter" aria-live="polite">{{ _('Step %(n)s of %(total)s', n=1, total=3) }}</p>
+      <h1 id="stepTitle" tabindex="-1" class="mt-1 font-display uppercase text-[40px] leading-[.92] outline-none">{{ _('Create your account') }}</h1>
     </div>
 
     {% if joining %}
-    <div class="mb-6 flex gap-3 rounded-2xl bg-primary/10 p-4 text-sm text-fg" role="status">
-      <svg class="w-5 h-5 shrink-0 text-primary" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M18 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM3 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 9.374 21c-2.331 0-4.512-.645-6.374-1.766Z"/></svg>
+    <div class="mb-6 flex gap-3 rounded border-l-2 border-fg bg-surface p-4 text-sm text-fg" role="status">
+      <svg class="w-5 h-5 shrink-0 text-fg" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M18 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM3 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 9.374 21c-2.331 0-4.512-.645-6.374-1.766Z"/></svg>
       <p>{{ _('After sign-up you will connect to your trainer.') }}</p>
     </div>
     {% endif %}
@@ -96,7 +91,7 @@
             <input type="password" id="r-password" name="password" required minlength="{{ min_password }}" autocomplete="new-password"
                    class="{{ ui.input }} pr-12" {{ invalid('password') }}>
             <button type="button" id="togglePassword" aria-label="{{ _('Show password') }}" aria-pressed="false"
-                    class="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-11 h-10 rounded-lg text-fg-subtle hover:text-fg">
+                    class="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-11 h-10 rounded text-fg-muted hover:text-fg aria-pressed:text-fg">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
             </button>
           </div>
@@ -107,7 +102,7 @@
         <div>
           <label class="flex items-start gap-3 cursor-pointer">
             <input type="checkbox" name="consent" value="1" id="r-consent" required {% if form.get('consent') %}checked{% endif %}
-                   class="mt-0.5 h-5 w-5 shrink-0 rounded border-line" style="accent-color: rgb(var(--primary))" {{ invalid('consent') }}>
+                   class="mt-0.5 h-5 w-5 shrink-0 rounded-sm border-field accent-fg" {{ invalid('consent') }}>
             <span class="text-[13px] leading-relaxed text-fg-muted">{{ _('I agree that Kolos stores my body, nutrition and training data to calculate my targets. A trainer sees it only after I connect with their code, and I can disconnect at any time.') }}</span>
           </label>
           {{ field_error('consent', _('Please agree to the processing of your data.')) }}
@@ -120,12 +115,12 @@
       <div class="space-y-5">
         <fieldset>
           <legend class="{{ ui.label }}">{{ _('Gender') }}</legend>
-          <div class="grid grid-cols-2 gap-1 rounded-2xl bg-surface-2 p-1">
+          <div class="grid grid-cols-2 gap-1 rounded bg-surface-2 p-1">
             {% for value, text in [('male', _('Male')), ('female', _('Female'))] %}
             <label class="relative">
               <input type="radio" name="gender" value="{{ value }}" class="metric-field peer sr-only" {% if form.get('gender') == value %}checked{% endif %}>
-              <span class="press flex h-11 items-center justify-center rounded-xl text-[15px] font-semibold text-fg-muted
-                           peer-checked:bg-surface peer-checked:text-fg peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-primary">{{ text }}</span>
+              <span class="press flex h-11 items-center justify-center rounded text-[15px] font-medium text-fg-muted hover:text-fg
+                           peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[rgb(var(--focus))]">{{ text }}</span>
             </label>
             {% endfor %}
           </div>
@@ -189,40 +184,40 @@
         {# Live result of the data entered so far (computed by the server, nothing is stored) #}
         <section id="targetsPreview" class="{{ ui.card }} p-4" aria-live="polite" hidden>
           <p class="text-[13px] font-medium text-fg-muted">{{ _('Your daily target') }}</p>
-          <p class="mt-0.5 text-[30px] leading-tight font-bold tracking-tight tabular-nums text-kcal">≈ <span data-t="calories">—</span> <span class="text-[15px] font-semibold text-fg-muted">{{ _('kcal') }}</span></p>
+          <p class="mt-1"><span class="figure text-[48px]">≈ <span data-t="calories">—</span></span> <span class="text-[15px] font-medium text-fg-muted">{{ _('kcal') }}</span></p>
           <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-fg-muted tabular-nums">
-            <li><span class="inline-block h-2 w-2 rounded-full bg-protein align-middle mr-1" aria-hidden="true"></span>{{ _('Protein') }} <b class="font-semibold text-fg" data-t="proteins">—</b> {{ _('g') }}</li>
-            <li><span class="inline-block h-2 w-2 rounded-full bg-fat align-middle mr-1" aria-hidden="true"></span>{{ _('Fat') }} <b class="font-semibold text-fg" data-t="fats">—</b> {{ _('g') }}</li>
-            <li><span class="inline-block h-2 w-2 rounded-full bg-carbs align-middle mr-1" aria-hidden="true"></span>{{ _('Carbs') }} <b class="font-semibold text-fg" data-t="carbs">—</b> {{ _('g') }}</li>
+            <li><span class="inline-block h-2 w-2 bg-protein align-middle mr-1" aria-hidden="true"></span>{{ _('Protein') }} <b class="font-mono font-medium text-fg" data-t="proteins">—</b> {{ _('g') }}</li>
+            <li><span class="inline-block h-2 w-2 bg-fat align-middle mr-1" aria-hidden="true"></span>{{ _('Fat') }} <b class="font-mono font-medium text-fg" data-t="fats">—</b> {{ _('g') }}</li>
+            <li><span class="inline-block h-2 w-2 bg-carbs align-middle mr-1" aria-hidden="true"></span>{{ _('Carbs') }} <b class="font-mono font-medium text-fg" data-t="carbs">—</b> {{ _('g') }}</li>
           </ul>
         </section>
 
-        <div class="flex gap-3 rounded-2xl bg-primary/10 p-4 text-sm text-fg">
-          <svg class="w-5 h-5 shrink-0 text-primary" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"/></svg>
+        <div class="flex gap-3 rounded border-l-2 border-fg bg-surface p-4 text-sm text-fg">
+          <svg class="w-5 h-5 shrink-0 text-fg" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"/></svg>
           <p>{{ _('Daily calorie and macro targets are calculated with the Mifflin-St Jeor equation from this data.') }}</p>
         </div>
       </div>
     </div>
 
     {# ---------- Sticky actions ---------- #}
-    <div class="action-bar mt-8" style="bottom: calc(var(--safe-bottom) + 12px);">
+    <div class="action-bar action-bar-low mt-8">
       <div class="flex gap-3">
-        <button type="button" id="prevBtn" hidden class="{{ ui.btn_secondary }} !h-14 !rounded-2xl !text-[17px] flex-1">{{ _('Back') }}</button>
-        <button type="button" id="nextBtn" class="{{ ui.btn_primary }} !h-14 !rounded-2xl !text-[17px] flex-[2]">{{ _('Continue') }}</button>
-        <button type="submit" id="submitBtn" hidden class="{{ ui.btn_primary }} !h-14 !rounded-2xl !text-[17px] flex-[2]">{{ _('Create account') }}</button>
+        <button type="button" id="prevBtn" hidden class="{{ ui.btn_secondary }} !h-12 !text-[21px] flex-1">{{ _('Back') }}</button>
+        <button type="button" id="nextBtn" class="{{ ui.btn_primary }} !h-12 !text-[21px] flex-[2]">{{ _('Continue') }}</button>
+        <button type="submit" id="submitBtn" hidden class="{{ ui.btn_primary }} !h-12 !text-[21px] flex-[2]">{{ _('Create account') }}</button>
       </div>
     </div>
 
     <p class="mt-6 text-center text-[15px] text-fg-muted">
       {{ _('Already have an account?') }}
-      <a href="{{ url_for('login', next=next_url) if next_url else url_for('login') }}" class="font-semibold text-primary hover:text-primary-strong">{{ _('Sign in') }}</a>
+      <a href="{{ url_for('login', next=next_url) if next_url else url_for('login') }}" class="font-semibold text-link hover:text-fg">{{ _('Sign in') }}</a>
     </p>
   </form>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     const form = document.getElementById('regForm');
     const trainerHint = document.getElementById('trainer-hint');
@@ -301,8 +296,8 @@
       steps.forEach((s, i) => { s.hidden = i + 1 !== n; });
       segs.forEach((s, i) => {
         s.hidden = i + 1 > total;
-        s.classList.toggle('bg-primary', i + 1 <= n);
-        s.classList.toggle('bg-line', i + 1 > n);
+        s.classList.toggle('bg-fg', i + 1 <= n);
+        s.classList.toggle('bg-track', i + 1 > n);
       });
       title.textContent = steps[n - 1].dataset.title;
       counter.textContent = {{ _('Step %(n)s of %(total)s', n='{n}', total='{total}')|tojson }}.replace('{n}', n).replace('{total}', total);

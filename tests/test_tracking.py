@@ -11,7 +11,7 @@ def _user_id(email):
 
 def _log_food(user_id, day):
     product = Product.query.first()
-    db.session.add(FoodLog(user_id=user_id, date=day, meal_type="lunch",
+    db.session.add(FoodLog(user_id=user_id, date=day,
                            product_id=product.id, portion_grams=100))
 
 
@@ -177,3 +177,51 @@ def test_trainer_sees_client_habits_only_for_own_client(app):
     login(stranger, "t2@user.test")
     resp = stranger.get(f"/trainer/client/{athlete_id}")
     assert resp.status_code == 302 and "77.7" not in resp.get_data(as_text=True)
+
+
+def test_calorie_trend_carries_weigh_ins_on_their_days(app):
+    from app import calorie_trend_7_days
+
+    today = date.today()
+    with app.app_context():
+        user = create_user("trend@user.test")
+        _log_food(user.id, today)
+        db.session.add(WeightLog(user_id=user.id, date=today - timedelta(days=3), weight_kg=80.4))
+        db.session.add(WeightLog(user_id=user.id, date=today, weight_kg=79.8))
+        db.session.add(WeightLog(user_id=user.id, date=today - timedelta(days=9), weight_kg=82.0))  # outside the week
+        db.session.commit()
+        trend = calorie_trend_7_days(user.id, today)
+    assert len(trend["labels"]) == len(trend["values"]) == len(trend["weights"]) == 7
+    assert trend["weights"] == [None, None, None, 80.4, None, None, 79.8]
+    assert trend["values"][-1] > 0
+
+
+def test_athlete_deletes_own_workout_only(app, client):
+    from datetime import datetime
+
+    from models import Workout
+
+    with app.app_context():
+        owner = create_user("own@user.test")
+        create_user("other@user.test")
+        w = Workout(user_id=owner.id, type="Running", duration_minutes=30, calories_burned=300,
+                    created_at=datetime.now())
+        db.session.add(w)
+        db.session.commit()
+        wid = w.id
+    login(client, "own@user.test")
+    page = client.get("/dashboard").get_data(as_text=True)
+    assert f"/log-workout/delete/{wid}" in page
+    client.post("/logout")
+
+    login(client, "other@user.test")
+    client.post(f"/log-workout/delete/{wid}")
+    with app.app_context():
+        assert db.session.get(Workout, wid) is not None
+    client.post("/logout")
+
+    login(client, "own@user.test")
+    resp = client.post(f"/log-workout/delete/{wid}")
+    assert resp.status_code == 302
+    with app.app_context():
+        assert db.session.get(Workout, wid) is None
